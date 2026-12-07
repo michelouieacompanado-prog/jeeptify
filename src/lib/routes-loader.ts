@@ -5,11 +5,12 @@ import {
   calculateLineLengthKm,
   projectPointToSegment,
 } from './geo';
-import { LngLat, RetraceStretch, Route, RouteMeta } from './types';
+import { DirectoryRouteEntry, LngLat, RetraceStretch, Route, RouteMeta } from './types';
 import { APP_CONFIG, getRouteColor } from './config';
 
 const DEFAULT_ROUTES_DIR = path.resolve(process.cwd(), 'Jeepney Routes (GeoJSON)');
 const DEFAULT_META_FILE = path.resolve(process.cwd(), 'data', 'routes-meta.json');
+const DEFAULT_DIRECTORY_FILE = path.resolve(process.cwd(), 'data', 'routes-directory.json');
 
 // Matches "(CODE) Name.geojson" with flexible spacing and alphanumeric/dash codes
 const FILENAME_REGEX = /^\(\s*([A-Za-z0-9-]+)\s*\)\s*(.+)\.geojson$/i;
@@ -519,6 +520,9 @@ export function loadAllRoutes(
         lastVerified: meta.verifiedOn ?? meta.last_verified ?? null,
         fareRuleId: meta.fareRuleId ?? APP_CONFIG.defaultFareRuleId,
         observedFare: meta.observed_fare ?? null,
+        landmarks: Array.isArray(meta.landmarks)
+          ? meta.landmarks.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          : [],
         notes: meta.notes ?? null,
         gapWarnings: result.gapWarnings,
         warnings,
@@ -541,4 +545,41 @@ export function loadAllRoutes(
   }
 
   return routes;
+}
+
+/**
+ * Loads the full directory of routes (including unmapped ones) from data/routes-directory.json.
+ */
+export function loadRoutesDirectory(
+  directoryFile: string = DEFAULT_DIRECTORY_FILE
+): DirectoryRouteEntry[] {
+  if (!fs.existsSync(directoryFile)) {
+    return [];
+  }
+  try {
+    const raw = fs.readFileSync(directoryFile, 'utf-8');
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return [];
+    const list = (parsed as { routes?: unknown }).routes;
+    if (!Array.isArray(list)) return [];
+
+    const entries: DirectoryRouteEntry[] = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.code === 'string' && typeof rec.name === 'string') {
+        const code = rec.code.trim().toUpperCase();
+        const group =
+          typeof rec.group === 'string' && rec.group.trim().length > 0
+            ? rec.group.trim()
+            : code.replace(/[^\d]/g, '') || 'Other';
+        entries.push({ code, name: rec.name.trim(), group });
+      }
+    }
+    entries.sort((a, b) => compareRouteCodes(a.code, b.code));
+    return entries;
+  } catch (err) {
+    console.warn(`Warning: Could not parse ${directoryFile}:`, err);
+    return [];
+  }
 }

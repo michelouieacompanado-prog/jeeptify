@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import maplibregl, { Map as MapLibreMap, LngLatBounds } from 'maplibre-gl';
 import { Route, LngLat } from '@/lib/types';
 import { APP_CONFIG, getRouteColor } from '@/lib/config';
-import { getPointAtDistanceKm, projectPointToLine } from '@/lib/geo';
 import type { TripResult } from '@/lib/find-rides';
 import {
   Navigation,
@@ -29,9 +28,6 @@ interface MapContainerProps {
   selectedRoute: Route | null;
   onSelectRoute: (route: Route | null) => void;
   onOpenAbout?: () => void;
-  boardKm?: number;
-  alightKm?: number;
-  onMapClickRoutePoint?: (km: number) => void;
   /** Trip mode: map click drops an origin or destination pin */
   awaitingPin?: 'origin' | 'destination' | null;
   onMapPinDrop?: (coord: LngLat, field: 'origin' | 'destination') => void;
@@ -47,9 +43,6 @@ export function MapContainer({
   selectedRoute,
   onSelectRoute,
   onOpenAbout,
-  boardKm,
-  alightKm,
-  onMapClickRoutePoint,
   awaitingPin,
   onMapPinDrop,
   tripResult,
@@ -59,8 +52,6 @@ export function MapContainer({
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const boardMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const alightMarkerRef = useRef<maplibregl.Marker | null>(null);
   const originPinMarkerRef = useRef<maplibregl.Marker | null>(null);
   const destPinMarkerRef = useRef<maplibregl.Marker | null>(null);
   const tripMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -75,14 +66,12 @@ export function MapContainer({
   const routesRef = useRef(routes);
   const selectedRouteRef = useRef(selectedRoute);
   const showAllRoutesRef = useRef(showAllRoutes);
-  const onMapClickRoutePointRef = useRef(onMapClickRoutePoint);
   const awaitingPinRef = useRef(awaitingPin);
   const onMapPinDropRef = useRef(onMapPinDrop);
 
   useEffect(() => { routesRef.current = routes; }, [routes]);
   useEffect(() => { selectedRouteRef.current = selectedRoute; }, [selectedRoute]);
   useEffect(() => { showAllRoutesRef.current = showAllRoutes; }, [showAllRoutes]);
-  useEffect(() => { onMapClickRoutePointRef.current = onMapClickRoutePoint; }, [onMapClickRoutePoint]);
   useEffect(() => { awaitingPinRef.current = awaitingPin; }, [awaitingPin]);
   useEffect(() => { onMapPinDropRef.current = onMapPinDrop; }, [onMapPinDrop]);
 
@@ -385,22 +374,11 @@ export function MapContainer({
     map.on('click', (e) => {
       const clicked: LngLat = [e.lngLat.lng, e.lngLat.lat];
 
-      // Trip pin-drop mode takes priority
+      // Trip pin-drop mode
       const awaiting = awaitingPinRef.current;
       const pinDrop = onMapPinDropRef.current;
       if (awaiting && pinDrop) {
         pinDrop(clicked, awaiting);
-        return;
-      }
-
-      // Route tap mode: project click onto selected route
-      const route = selectedRouteRef.current;
-      const onTap = onMapClickRoutePointRef.current;
-      if (!route || !onTap) return;
-
-      const projection = projectPointToLine(clicked, route.coordinates);
-      if (projection && projection.distanceMeters <= 250) {
-        onTap(projection.distanceAlongLineKm);
       }
     });
 
@@ -454,54 +432,6 @@ export function MapContainer({
       map.once('load', () => renderTripLayers(map, tripResult, originPin, destinationPin));
     }
   }, [tripResult, originPin, destinationPin, renderTripLayers]);
-
-  // Manage Board/Alight segment pins for the selected route
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    // Clear previous markers
-    boardMarkerRef.current?.remove();
-    alightMarkerRef.current?.remove();
-    boardMarkerRef.current = null;
-    alightMarkerRef.current = null;
-
-    if (!selectedRoute || selectedRoute.coordinates.length < 2) return;
-
-    const createPin = (label: string, bg: string, sizeClass = 'w-5 h-5 text-[10px]') => {
-      const el = document.createElement('div');
-      el.className = `${sizeClass} rounded-full border-2 border-white shadow-md flex items-center justify-center font-bold text-white select-none`;
-      el.style.backgroundColor = bg;
-      el.textContent = label;
-      return el;
-    };
-
-    if (typeof boardKm === 'number' && typeof alightKm === 'number') {
-      const isCustomSegment =
-        Math.abs(boardKm) >= 0.05 ||
-        Math.abs(alightKm - selectedRoute.lengthKm) >= 0.05;
-
-      if (isCustomSegment) {
-        const boardPt = getPointAtDistanceKm(selectedRoute.coordinates, boardKm);
-        const alightPt = getPointAtDistanceKm(selectedRoute.coordinates, alightKm);
-
-        if (boardPt) {
-          boardMarkerRef.current = new maplibregl.Marker({
-            element: createPin('On', '#059669', 'w-6 h-6 text-[9px]'),
-          })
-            .setLngLat(boardPt)
-            .addTo(map);
-        }
-        if (alightPt) {
-          alightMarkerRef.current = new maplibregl.Marker({
-            element: createPin('Off', '#E11D48', 'w-6 h-6 text-[9px]'),
-          })
-            .setLngLat(alightPt)
-            .addTo(map);
-        }
-      }
-    }
-  }, [selectedRoute, boardKm, alightKm]);
 
   // Origin and destination pin markers (trip mode)
   useEffect(() => {

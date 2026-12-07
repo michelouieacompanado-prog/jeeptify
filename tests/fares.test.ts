@@ -1,36 +1,40 @@
 import { describe, it, expect } from 'vitest';
-import { calculateFare, FARE_CONFIG } from '../src/lib/fares';
+import {
+  getRouteFareEntry,
+  getRouteFlatFare,
+  sumTripLegFares,
+  ROUTE_FARES,
+} from '../src/lib/fares';
 
-describe('Fare calculation', () => {
-  it('applies base fare within base distance', () => {
-    const result = calculateFare(2.5, null, FARE_CONFIG);
-    expect(result.regular).toBe(13.0);
-    expect(result.isEstimated).toBe(true);
-    expect(result.student).toBe(10.5); // 13 * 0.8 = 10.4, rounded up to 10.50
-    expect(result.senior).toBe(10.5);
+describe('Flat fares per route', () => {
+  it('returns flat fare entry for 1B (Ditucalan) across all passenger types', () => {
+    const entry = getRouteFareEntry('1B', ROUTE_FARES);
+    expect(entry).toEqual({ regular: 35, student: 30, senior: 30, pwd: 30 });
+    expect(getRouteFlatFare('1B', 'regular')).toBe(35);
+    expect(getRouteFlatFare('1B', 'student')).toBe(30);
+    expect(getRouteFlatFare('1B', 'senior')).toBe(30);
+    expect(getRouteFlatFare('1B', 'pwd')).toBe(30);
   });
 
-  it('calculates incremental fare beyond base distance with ceil_0.50 rounding', () => {
-    // base_distance = 4.0 km, distance = 6.0 km -> 2.0 extra km * 1.80/km = 3.60 extra
-    // 3.60 rounded up to next 0.50 is 4.00
-    // Total regular = 13.00 + 4.00 = 17.00
-    const result = calculateFare(6.0, null, FARE_CONFIG);
-    expect(result.regular).toBe(17.0);
-    // Student: 17.0 * 0.8 = 13.6 -> ceil_0.50 -> 14.00
-    expect(result.student).toBe(14.0);
+  it('returns flat fare for 6C and 7A across all passenger types', () => {
+    for (const code of ['1N', '5A', '6B', '6C', '7A']) {
+      expect(getRouteFlatFare(code, 'regular')).toBe(15);
+      expect(getRouteFlatFare(code, 'student')).toBe(13);
+      expect(getRouteFlatFare(code, 'senior')).toBe(13);
+      expect(getRouteFlatFare(code, 'pwd')).toBe(13);
+    }
   });
 
-  it('uses observed fare when available and flags as reported', () => {
-    const observed = {
-      regular: 15.0,
-      student: 12.0,
-      date: '2026-11-15',
-    };
-    const result = calculateFare(4.0, observed, FARE_CONFIG);
-    expect(result.regular).toBe(15.0);
-    expect(result.student).toBe(12.0);
-    expect(result.isObserved).toBe(true);
-    expect(result.isEstimated).toBe(false);
-    expect(result.observedDate).toBe('2026-11-15');
+  it('sums flat fares over a 2-leg and a 3-leg trip', () => {
+    expect(sumTripLegFares(['6C', '7A'], 'regular')).toBe(30);
+    expect(sumTripLegFares(['6C', '7A'], 'student')).toBe(26);
+    expect(sumTripLegFares(['1B', '6C', '7A'], 'regular')).toBe(65);
+    expect(sumTripLegFares(['1B', '6C', '7A'], 'pwd')).toBe(56);
+  });
+
+  it('returns null when a route has no fare entry (never guesses)', () => {
+    expect(getRouteFareEntry('99Z')).toBeNull();
+    expect(getRouteFlatFare('99Z', 'regular')).toBeNull();
+    expect(sumTripLegFares(['6C', '99Z'], 'regular')).toBeNull();
   });
 });

@@ -2,24 +2,31 @@ import {
   Route,
   LngLat,
   PointProjection,
-  FareConfig,
 } from './types';
 import {
   haversineDistanceMeters,
   projectPointToLine,
   sliceLineByDistance,
 } from './geo';
-import { calculateFare, FARE_CONFIG } from './fares';
+import {
+  getRouteFlatFare,
+  PassengerCategory,
+  ROUTE_FARES,
+  RouteFaresTable,
+} from './fares';
 import { APP_CONFIG, getRouteColor } from './config';
 
-/** Maximum walking distance in metres to board, alight, or transfer between routes */
-export const WALK_THRESHOLD_M = 200;
+/** Maximum walking distance (m) from origin to first jeep and from last jeep to destination */
+export const ORIGIN_DEST_WALK_M = 300;
+
+/** Maximum walking distance (m) when transferring between two jeeps */
+export const TRANSFER_WALK_M = 400;
 
 export const MAX_TRIP_RESULTS = 3;
 export const MIN_RIDE_KM = 0.05;
 export const TOO_CLOSE_METERS = 150;
 
-export type PassengerType = 'regular' | 'student' | 'senior' | 'pwd';
+export type PassengerType = PassengerCategory;
 
 export interface RouteSnap {
   route: Route;
@@ -59,8 +66,8 @@ export interface TripLeg {
   boardPoint: LngLat;
   alightPoint: LngLat;
   rideKm: number;
-  fare: number;
-  regularFare: number;
+  /** Flat fare for the selected passenger type, or null if unavailable */
+  fare: number | null;
   walkBeforeMeters: number;
   rideCoords: LngLat[];
 }
@@ -72,14 +79,17 @@ export interface TripResult {
   walkAfterLastMeters: number;
   totalWalkMeters: number;
   totalRideKm: number;
-  totalFare: number;
+  /** Sum of leg flat fares, or null if any leg has no fare entry */
+  totalFare: number | null;
   passengerType: PassengerType;
-  isPlaceholderFare: boolean;
 }
 
 export type SearchStatus =
   | 'ok'
   | 'no_route'
+  | 'no_origin_route'
+  | 'no_dest_route'
+  | 'no_both_route'
   | 'too_close'
   | 'outside_bounds';
 
@@ -90,19 +100,20 @@ export interface FindTripsResult {
 }
 
 export interface FindTripsOptions {
-  walkThresholdM?: number;
+  originDestWalkM?: number;
+  transferWalkM?: number;
   passengerType?: PassengerType;
-  fareConfig?: FareConfig;
+  faresTable?: RouteFaresTable;
 }
 
 // Module-level cache for precomputed transfer graphs (keyed by route set + threshold)
 const transferGraphCache = new Map<string, TransferGraph>();
 
-function getCacheKey(routes: Route[], walkThresholdM: number): string {
+function getCacheKey(routes: Route[], transferWalkM: number): string {
   const sig = routes
     .map((r) => `${r.code}:${r.coordinates.length}:${r.lengthKm}`)
     .join('|');
-  return `${walkThresholdM}::${sig}`;
+  return `${transferWalkM}::${sig}`;
 }
 
 /**
@@ -120,19 +131,16 @@ export function isPointInIliganBounds(point: LngLat): boolean {
 
 /**
  * Precomputes transfer nodes between all pairs of routes that cross or come
- * within `walkThresholdM` of each other.
+ * within `transferWalkM` of each other.
  *
- * When two routes run along the same road for a long stretch, consecutive
- * overlapping vertices are grouped into ONE transfer candidate (at the closest
- * point of the stretch), not hundreds.
- *
- * Results are cached per route-set + threshold.
+ * Consecutive overlapping vertices along the same road are grouped into ONE
+ * transfer candidate at the closest point of the stretch, not hundreds.
  */
 export function precomputeTransferGraph(
   routes: Route[],
-  walkThresholdM: number = WALK_THRESHOLD_M
+  transferWalkM: number = TRANSFER_WALK_M
 ): TransferGraph {
-  const key = getCacheKey(routes, walkThresholdM);
+  const key = getCacheKey(routes, transferWalkM);
   const cached = transferGraphCache.get(key);
   if (cached) return cached;
 
@@ -150,7 +158,6 @@ export function precomputeTransferGraph(
       const rB = routes[j];
       if (rB.coordinates.length < 2) continue;
 
-      // Walk vertices of rA and group contiguous stretches within walkThresholdM of rB
       let bestStretchNode: TransferNode | null = null;
       let cumulativeKmA = 0;
 
@@ -162,7 +169,7 @@ export function precomputeTransferGraph(
         }
 
         const projB = projectPointToLine(ptA, rB.coordinates);
-        if (projB && projB.distanceMeters <= walkThresholdM) {
+        if (projB && projB.distanceMeters <= transferWalkM) {
           const candidate: TransferNode = {
             routeA: rA.code,
             routeB: rB.code,
@@ -223,7 +230,7 @@ export function precomputeTransferGraph(
 export function snapPointToRoutes(
   point: LngLat,
   routes: Route[],
-  walkThresholdM: number = WALK_THRESHOLD_M
+  walkThresholdM: number = ORIGIN_DEST_WALK_M
 ): RouteSnap[] {
   const snaps: RouteSnap[] = [];
   for (const route of routes) {
@@ -240,10 +247,6 @@ export function snapPointToRoutes(
   return snaps;
 }
 
-/**
- * Builds a TripLeg between two distances along a route, respecting `twoWay`.
- * Returns null if direction is invalid (for one-way routes) or distance < MIN_RIDE_KM.
- */
 function buildLeg(
   route: Route,
   fromDistKm: number,
@@ -252,7 +255,7 @@ function buildLeg(
   alightPoint: LngLat,
   walkBeforeMeters: number,
   passengerType: PassengerType,
-  fareConfig: FareConfig
+  faresTable: RouteFaresTable
 ): TripLeg | null {
   const isForward = toDistKm > fromDistKm;
   if (!isForward && !route.twoWay) {
@@ -267,9 +270,7 @@ function buildLeg(
   const rawCoords = sliceLineByDistance(route.coordinates, startKm, endKm);
   const rideCoords = isForward ? rawCoords : [...rawCoords].reverse();
 
-  // Fare per leg uses the configurable fare rule (never route observed_fare as exact)
-  const fareCalc = calculateFare(rideKm, null, fareConfig);
-  const fare = fareCalc[passengerType];
+  const fare = getRouteFlatFare(route.code, passengerType, faresTable);
 
   return {
     routeCode: route.code,
@@ -279,10 +280,18 @@ function buildLeg(
     alightPoint,
     rideKm,
     fare,
-    regularFare: fareCalc.regular,
     walkBeforeMeters: Math.round(walkBeforeMeters),
     rideCoords,
   };
+}
+
+function sumLegFares(legs: TripLeg[]): number | null {
+  let total = 0;
+  for (const leg of legs) {
+    if (leg.fare === null) return null;
+    total += leg.fare;
+  }
+  return total;
 }
 
 /**
@@ -295,9 +304,10 @@ export function findTrips(
   routes: Route[],
   options: FindTripsOptions = {}
 ): FindTripsResult {
-  const walkThresholdM = options.walkThresholdM ?? WALK_THRESHOLD_M;
+  const originDestWalkM = options.originDestWalkM ?? ORIGIN_DEST_WALK_M;
+  const transferWalkM = options.transferWalkM ?? TRANSFER_WALK_M;
   const passengerType = options.passengerType ?? 'regular';
-  const fareConfig = options.fareConfig ?? FARE_CONFIG;
+  const faresTable = options.faresTable ?? ROUTE_FARES;
 
   if (!isPointInIliganBounds(origin) || !isPointInIliganBounds(destination)) {
     return { status: 'outside_bounds', trips: [], transferNodesCount: 0 };
@@ -307,16 +317,30 @@ export function findTrips(
     return { status: 'too_close', trips: [], transferNodesCount: 0 };
   }
 
-  const graph = precomputeTransferGraph(routes, walkThresholdM);
+  const graph = precomputeTransferGraph(routes, transferWalkM);
   const routeByCode = new Map<string, Route>();
   for (const r of routes) routeByCode.set(r.code, r);
 
-  const originSnaps = snapPointToRoutes(origin, routes, walkThresholdM);
-  const destSnaps = snapPointToRoutes(destination, routes, walkThresholdM);
+  const originSnaps = snapPointToRoutes(origin, routes, originDestWalkM);
+  const destSnaps = snapPointToRoutes(destination, routes, originDestWalkM);
 
-  if (originSnaps.length === 0 || destSnaps.length === 0) {
+  if (originSnaps.length === 0 && destSnaps.length === 0) {
     return {
-      status: 'no_route',
+      status: 'no_both_route',
+      trips: [],
+      transferNodesCount: graph.nodes.length,
+    };
+  }
+  if (originSnaps.length === 0) {
+    return {
+      status: 'no_origin_route',
+      trips: [],
+      transferNodesCount: graph.nodes.length,
+    };
+  }
+  if (destSnaps.length === 0) {
+    return {
+      status: 'no_dest_route',
       trips: [],
       transferNodesCount: graph.nodes.length,
     };
@@ -342,7 +366,7 @@ export function findTrips(
       dSnap.projection.projectedPoint,
       oSnap.walkMeters,
       passengerType,
-      fareConfig
+      faresTable
     );
     if (!leg) continue;
 
@@ -354,9 +378,8 @@ export function findTrips(
       walkAfterLastMeters: dSnap.walkMeters,
       totalWalkMeters,
       totalRideKm: leg.rideKm,
-      totalFare: leg.fare,
+      totalFare: sumLegFares([leg]),
       passengerType,
-      isPlaceholderFare: fareConfig.placeholder,
     });
   }
 
@@ -387,7 +410,7 @@ export function findTrips(
         e1.fromPoint,
         oSnap.walkMeters,
         passengerType,
-        fareConfig
+        faresTable
       );
       if (!leg1) continue;
 
@@ -399,19 +422,17 @@ export function findTrips(
         dSnap.projection.projectedPoint,
         e1.walkMeters,
         passengerType,
-        fareConfig
+        faresTable
       );
       if (!leg2) continue;
 
       const totalRideKm = Number((leg1.rideKm + leg2.rideKm).toFixed(3));
-      // Prune if a direct trip already covers the trip in <= totalRideKm
       if (bestDirectRideKm < Infinity && totalRideKm >= bestDirectRideKm) {
         continue;
       }
 
       const totalWalkMeters =
         leg1.walkBeforeMeters + leg2.walkBeforeMeters + dSnap.walkMeters;
-      const totalFare = leg1.fare + leg2.fare;
       const pairKey = `${r1.code}->${r2.code}`;
 
       const candidate: TripResult = {
@@ -421,17 +442,16 @@ export function findTrips(
         walkAfterLastMeters: dSnap.walkMeters,
         totalWalkMeters,
         totalRideKm,
-        totalFare,
+        totalFare: sumLegFares([leg1, leg2]),
         passengerType,
-        isPlaceholderFare: fareConfig.placeholder,
       };
 
       const prev = bestOneByPair.get(pairKey);
       if (
         !prev ||
-        candidate.totalRideKm < prev.totalRideKm ||
-        (candidate.totalRideKm === prev.totalRideKm &&
-          candidate.totalWalkMeters < prev.totalWalkMeters)
+        candidate.totalWalkMeters < prev.totalWalkMeters ||
+        (candidate.totalWalkMeters === prev.totalWalkMeters &&
+          candidate.totalRideKm < prev.totalRideKm)
       ) {
         bestOneByPair.set(pairKey, candidate);
       }
@@ -469,13 +489,12 @@ export function findTrips(
         e1.fromPoint,
         oSnap.walkMeters,
         passengerType,
-        fareConfig
+        faresTable
       );
       if (!leg1) continue;
 
       const edges2 = graph.adjacency.get(r2.code) ?? [];
       for (const e2 of edges2) {
-        // Never re-use any route twice in one trip
         if (e2.toRoute === r1.code || e2.toRoute === r2.code) continue;
         const dSnap = destSnapByCode.get(e2.toRoute);
         if (!dSnap) continue;
@@ -489,7 +508,7 @@ export function findTrips(
           e2.fromPoint,
           e1.walkMeters,
           passengerType,
-          fareConfig
+          faresTable
         );
         if (!leg2) continue;
 
@@ -501,14 +520,13 @@ export function findTrips(
           dSnap.projection.projectedPoint,
           e2.walkMeters,
           passengerType,
-          fareConfig
+          faresTable
         );
         if (!leg3) continue;
 
         const totalRideKm = Number(
           (leg1.rideKm + leg2.rideKm + leg3.rideKm).toFixed(3)
         );
-        // Prune 2-transfer trips that are clearly worse than a 0- or 1-transfer trip
         if (bestSimplerRideKm < Infinity && totalRideKm >= bestSimplerRideKm) {
           continue;
         }
@@ -518,7 +536,6 @@ export function findTrips(
           leg2.walkBeforeMeters +
           leg3.walkBeforeMeters +
           dSnap.walkMeters;
-        const totalFare = leg1.fare + leg2.fare + leg3.fare;
         const tripleKey = `${r1.code}->${r2.code}->${r3.code}`;
 
         const candidate: TripResult = {
@@ -528,17 +545,16 @@ export function findTrips(
           walkAfterLastMeters: dSnap.walkMeters,
           totalWalkMeters,
           totalRideKm,
-          totalFare,
+          totalFare: sumLegFares([leg1, leg2, leg3]),
           passengerType,
-          isPlaceholderFare: fareConfig.placeholder,
         };
 
         const prev = bestTwoByTriple.get(tripleKey);
         if (
           !prev ||
-          candidate.totalRideKm < prev.totalRideKm ||
-          (candidate.totalRideKm === prev.totalRideKm &&
-            candidate.totalWalkMeters < prev.totalWalkMeters)
+          candidate.totalWalkMeters < prev.totalWalkMeters ||
+          (candidate.totalWalkMeters === prev.totalWalkMeters &&
+            candidate.totalRideKm < prev.totalRideKm)
         ) {
           bestTwoByTriple.set(tripleKey, candidate);
         }
@@ -550,13 +566,17 @@ export function findTrips(
     allCandidates.push(c);
   }
 
-  // Rank: fewest transfers first, then total riding distance, then fare, then walk
+  // Rank: fewest transfers first, then ride distance, then total walking
   allCandidates.sort((a, b) => {
     if (a.transfers !== b.transfers) return a.transfers - b.transfers;
     const rideDiff = a.totalRideKm - b.totalRideKm;
     if (Math.abs(rideDiff) > 0.05) return rideDiff;
-    if (a.totalFare !== b.totalFare) return a.totalFare - b.totalFare;
-    return a.totalWalkMeters - b.totalWalkMeters;
+    if (a.totalWalkMeters !== b.totalWalkMeters) {
+      return a.totalWalkMeters - b.totalWalkMeters;
+    }
+    const fareA = a.totalFare ?? Infinity;
+    const fareB = b.totalFare ?? Infinity;
+    return fareA - fareB;
   });
 
   const best3 = allCandidates.slice(0, MAX_TRIP_RESULTS);

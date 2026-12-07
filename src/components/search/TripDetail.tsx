@@ -66,15 +66,23 @@ export function TripDetail({
 
         <div className="flex items-baseline justify-between pt-1">
           <div>
-            <span className="text-lg font-bold font-mono tabular-nums text-transit-text">
-              {formatPeso(trip.totalFare)}
-            </span>
-            <span className="text-xs text-transit-secondary ml-1.5">
-              Estimated fare (unverified)
-            </span>
+            {trip.totalFare !== null ? (
+              <>
+                <span className="text-lg font-bold font-mono tabular-nums text-transit-text">
+                  {formatPeso(trip.totalFare)}
+                </span>
+                <span className="text-xs text-transit-secondary ml-1.5">
+                  Estimated fare
+                </span>
+              </>
+            ) : (
+              <span className="text-xs font-medium text-transit-secondary">
+                Fare not available
+              </span>
+            )}
           </div>
           <span className="text-xs font-mono tabular-nums text-transit-secondary">
-            ~{trip.totalRideKm.toFixed(1)} km ride
+            ~{trip.totalRideKm.toFixed(1)} km ride · walk {trip.totalWalkMeters} m
           </span>
         </div>
       </div>
@@ -122,11 +130,12 @@ export function TripDetail({
                         Board {leg.routeCode} ({leg.routeName})
                       </span>
                       <span className="font-mono tabular-nums font-semibold text-transit-text">
-                        {formatPeso(leg.fare)}
+                        {leg.fare !== null ? formatPeso(leg.fare) : 'N/A'}
                       </span>
                     </div>
                     <p className="text-transit-secondary">
-                      Ride about {leg.rideKm.toFixed(1)} km · Estimated fare (unverified)
+                      Ride about {leg.rideKm.toFixed(1)} km ·{' '}
+                      {leg.fare !== null ? 'Estimated fare' : 'Fare not available'}
                     </p>
                     <p className="text-transit-secondary">
                       Get off near {nearAlight}

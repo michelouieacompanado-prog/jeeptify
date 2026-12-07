@@ -1,14 +1,39 @@
 {
-  "placeholder": true,
-  "note": "unverified, replace with real LTFRB values",
-  "base_fare": 13.0,
-  "base_distance_km": 4.0,
-  "per_km_rate": 1.8,
-  "rounding": "ceil_0.50",
-  "discounts": {
-    "regular": 0.0,
-    "student": 0.2,
-    "senior": 0.2,
-    "pwd": 0.2
+  "_note": "Placeholder flat fares per route code (unverified, replace with real LTFRB values).",
+  "1B": {
+    "regular": 35,
+    "student": 30,
+    "senior": 30,
+    "pwd": 30
+  },
+  "1N": {
+    "regular": 15,
+    "student": 13,
+    "senior": 13,
+    "pwd": 13
+  },
+  "5A": {
+    "regular": 15,
+    "student": 13,
+    "senior": 13,
+    "pwd": 13
+  },
+  "6B": {
+    "regular": 15,
+    "student": 13,
+    "senior": 13,
+    "pwd": 13
+  },
+  "6C": {
+    "regular": 15,
+    "student": 13,
+    "senior": 13,
+    "pwd": 13
+  },
+  "7A": {
+    "regular": 15,
+    "student": 13,
+    "senior": 13,
+    "pwd": 13
   }
 }

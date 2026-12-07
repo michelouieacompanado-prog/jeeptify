@@ -1,60 +1,83 @@
-import defaultFares from '../../data/fares.json';
-import { FareCalculationResult, FareConfig, ObservedFare } from './types';
+import rawFares from '../../data/fares.json';
 
-export const FARE_CONFIG: FareConfig = defaultFares as FareConfig;
+export type PassengerCategory = 'regular' | 'student' | 'senior' | 'pwd';
 
-/**
- * Calculates fare for a given ride distance in kilometers.
- * Handles rounding (e.g. ceil to nearest 0.50), discount rates, and observed fare priority.
- */
-export function calculateFare(
-  distanceKm: number,
-  observedFare?: ObservedFare | null,
-  config: FareConfig = FARE_CONFIG
-): FareCalculationResult {
-  const safeDistance = Math.max(0, distanceKm);
+export interface RouteFareEntry {
+  regular: number;
+  student: number;
+  senior: number;
+  pwd: number;
+}
 
-  // If observed fare is provided and distance is roughly full route (or default),
-  // observed fare can be reported.
-  const hasObserved = Boolean(observedFare && observedFare.regular > 0);
+export type RouteFaresTable = Record<string, RouteFareEntry>;
 
-  // Base fare calculation
-  let regularFare = config.base_fare;
+function parseFaresTable(raw: unknown): RouteFaresTable {
+  const table: RouteFaresTable = {};
+  if (!raw || typeof raw !== 'object') return table;
 
-  if (safeDistance > config.base_distance_km) {
-    const extraDistance = safeDistance - config.base_distance_km;
-    const rawExtraFare = extraDistance * config.per_km_rate;
-
-    if (config.rounding === 'ceil_0.50') {
-      const roundedExtra = Math.ceil(rawExtraFare * 2) / 2;
-      regularFare += roundedExtra;
-    } else {
-      regularFare += Math.ceil(rawExtraFare);
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (key.startsWith('_')) continue;
+    if (!val || typeof val !== 'object') continue;
+    const entry = val as Record<string, unknown>;
+    if (
+      typeof entry.regular === 'number' &&
+      typeof entry.student === 'number' &&
+      typeof entry.senior === 'number' &&
+      typeof entry.pwd === 'number'
+    ) {
+      table[key.trim().toUpperCase()] = {
+        regular: entry.regular,
+        student: entry.student,
+        senior: entry.senior,
+        pwd: entry.pwd,
+      };
     }
   }
+  return table;
+}
 
-  // Calculate discounts (student, senior, PWD: 20% off regular, rounded to 0.50 or nearest cent)
-  const calcDiscounted = (discountRate: number): number => {
-    const discounted = regularFare * (1 - discountRate);
-    return Math.ceil(discounted * 2) / 2; // Ceil to 0.50 standard PH jeepney fare step
-  };
+export const ROUTE_FARES: RouteFaresTable = parseFaresTable(rawFares);
 
-  const studentFare = hasObserved && observedFare?.student
-    ? observedFare.student
-    : calcDiscounted(config.discounts.student);
+/**
+ * Returns the flat fare entry (regular, student, senior, pwd) for a route code,
+ * or null if the route has no fare entry (never guesses).
+ */
+export function getRouteFareEntry(
+  routeCode: string,
+  faresTable: RouteFaresTable = ROUTE_FARES
+): RouteFareEntry | null {
+  const normalized = routeCode.trim().toUpperCase();
+  return faresTable[normalized] ?? null;
+}
 
-  const regularFinal = hasObserved && observedFare?.regular
-    ? observedFare.regular
-    : regularFare;
+/**
+ * Returns the flat fare amount for a single route and passenger type,
+ * or null if no fare entry exists.
+ */
+export function getRouteFlatFare(
+  routeCode: string,
+  passengerType: PassengerCategory = 'regular',
+  faresTable: RouteFaresTable = ROUTE_FARES
+): number | null {
+  const entry = getRouteFareEntry(routeCode, faresTable);
+  if (!entry) return null;
+  return entry[passengerType];
+}
 
-  return {
-    isEstimated: !hasObserved,
-    isObserved: hasObserved,
-    observedDate: observedFare?.date,
-    distanceKm: Number(safeDistance.toFixed(2)),
-    regular: regularFinal,
-    student: studentFare,
-    senior: calcDiscounted(config.discounts.senior),
-    pwd: calcDiscounted(config.discounts.pwd),
-  };
+/**
+ * Sums flat fares across multiple trip legs.
+ * Returns null if any leg is missing a fare entry.
+ */
+export function sumTripLegFares(
+  routeCodes: string[],
+  passengerType: PassengerCategory = 'regular',
+  faresTable: RouteFaresTable = ROUTE_FARES
+): number | null {
+  let total = 0;
+  for (const code of routeCodes) {
+    const fare = getRouteFlatFare(code, passengerType, faresTable);
+    if (fare === null) return null;
+    total += fare;
+  }
+  return total;
 }

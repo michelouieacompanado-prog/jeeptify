@@ -9,7 +9,8 @@
     "start": "next start",
     "test": "vitest run",
     "validate:routes": "tsx scripts/validate-data.ts",
-    "validate:data": "tsx scripts/validate-data.ts"
+    "validate:data": "tsx scripts/validate-data.ts",
+    "suggest:landmarks": "tsx scripts/suggest-landmarks.ts"
   },
   "dependencies": {
     "clsx": "^2.1.0",

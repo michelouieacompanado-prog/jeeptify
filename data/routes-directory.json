@@ -1,0 +1,11 @@
+{
+  "_comment": "Full list of Iligan City jeepney routes (code, name, group). Add the remaining routes here; routes without a GeoJSON file will appear greyed out with 'No data available yet'.",
+  "routes": [
+    { "code": "1B", "name": "Ditucalan", "group": "1" },
+    { "code": "1N", "name": "Bacayo - Mercy", "group": "1" },
+    { "code": "5A", "name": "Del Carmen - Greenheights", "group": "5" },
+    { "code": "6B", "name": "Ubaldo Laya - Greenfields", "group": "6" },
+    { "code": "6C", "name": "Noria - Ubaldo Laya", "group": "6" },
+    { "code": "7A", "name": "Tambo Gerona", "group": "7" }
+  ]
+}

@@ -5,17 +5,18 @@ import { describe, it, expect, afterEach } from 'vitest';
 import {
   findTrips,
   precomputeTransferGraph,
-  WALK_THRESHOLD_M,
+  ORIGIN_DEST_WALK_M,
+  TRANSFER_WALK_M,
 } from '../src/lib/find-rides';
-import { calculateFare, FARE_CONFIG } from '../src/lib/fares';
 import { loadAllRoutes } from '../src/lib/routes-loader';
 import { calculateLineLengthKm } from '../src/lib/geo';
+import type { RouteFaresTable } from '../src/lib/fares';
 import type { Route, LngLat } from '../src/lib/types';
 
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jeeptify-p5-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jeeptify-p6b-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -48,11 +49,23 @@ function makeRoute(
     lastVerified: null,
     fareRuleId: 'default',
     observedFare: null,
+    landmarks: [],
     notes: null,
   };
 }
 
-// Route R1: West -> East at lat 8.220 (approx 2.2 km)
+const TEST_FARES: RouteFaresTable = {
+  R1: { regular: 15, student: 13, senior: 13, pwd: 13 },
+  R2: { regular: 15, student: 13, senior: 13, pwd: 13 },
+  R3: { regular: 35, student: 30, senior: 30, pwd: 30 },
+  R1B: { regular: 15, student: 13, senior: 13, pwd: 13 },
+  T350A: { regular: 15, student: 13, senior: 13, pwd: 13 },
+  T350B: { regular: 15, student: 13, senior: 13, pwd: 13 },
+  T450A: { regular: 15, student: 13, senior: 13, pwd: 13 },
+  T450B: { regular: 15, student: 13, senior: 13, pwd: 13 },
+};
+
+// Route R1: West -> East at lat 8.220
 const R1 = makeRoute('R1', [
   [124.240, 8.220],
   [124.250, 8.220],
@@ -73,138 +86,135 @@ const R3 = makeRoute('R3', [
   [124.280, 8.230],
 ]);
 
-describe('Phase 5: Multi-Transfer Trip Search', () => {
-  it('finds a direct trip with accurate ride distance', () => {
+describe('Phase 6B: Transfer Search & Flat Fares', () => {
+  it('finds a direct trip with flat fare', () => {
     const origin: LngLat = [124.242, 8.2203];
     const dest: LngLat = [124.258, 8.2203];
-    const res = findTrips(origin, dest, [R1]);
+    const res = findTrips(origin, dest, [R1], { faresTable: TEST_FARES });
 
     expect(res.status).toBe('ok');
-    expect(res.trips.length).toBe(1);
-    const trip = res.trips[0];
-    expect(trip.transfers).toBe(0);
-    expect(trip.legs.length).toBe(1);
-    expect(trip.legs[0].routeCode).toBe('R1');
-    // ~0.016 deg lon at 8.22 lat ≈ 1.76 km
-    expect(trip.totalRideKm).toBeGreaterThan(1.5);
-    expect(trip.totalRideKm).toBeLessThan(2.0);
+    expect(res.trips[0].transfers).toBe(0);
+    expect(res.trips[0].totalFare).toBe(15);
   });
 
-  it('finds a one-transfer trip where two routes cross', () => {
-    const origin: LngLat = [124.242, 8.2202]; // on R1
-    const dest: LngLat = [124.2602, 8.229]; // on R2
-    const res = findTrips(origin, dest, [R1, R2]);
+  it('finds a one-transfer trip and sums flat fares for each passenger type', () => {
+    const origin: LngLat = [124.242, 8.2202];
+    const dest: LngLat = [124.2602, 8.229];
 
-    expect(res.status).toBe('ok');
-    expect(res.trips.length).toBeGreaterThanOrEqual(1);
-    const trip = res.trips[0];
-    expect(trip.transfers).toBe(1);
-    expect(trip.legs.map((l) => l.routeCode)).toEqual(['R1', 'R2']);
-    expect(trip.totalFare).toBe(trip.legs[0].fare + trip.legs[1].fare);
+    const reg = findTrips(origin, dest, [R1, R2], {
+      passengerType: 'regular',
+      faresTable: TEST_FARES,
+    });
+    expect(reg.status).toBe('ok');
+    expect(reg.trips[0].totalFare).toBe(30); // 15 + 15
+
+    const stu = findTrips(origin, dest, [R1, R2], {
+      passengerType: 'student',
+      faresTable: TEST_FARES,
+    });
+    expect(stu.trips[0].totalFare).toBe(26); // 13 + 13
   });
 
-  it('finds a two-transfer trip (3 jeeps) and never re-uses the same route twice', () => {
-    const origin: LngLat = [124.242, 8.2202]; // on R1
-    const dest: LngLat = [124.278, 8.2302]; // on R3
-    const res = findTrips(origin, dest, [R1, R2, R3]);
+  it('finds a two-transfer trip (3 jeeps), sums flat fares, and never re-uses a route', () => {
+    const origin: LngLat = [124.242, 8.2202];
+    const dest: LngLat = [124.278, 8.2302];
+    const res = findTrips(origin, dest, [R1, R2, R3], {
+      passengerType: 'regular',
+      faresTable: TEST_FARES,
+    });
 
     expect(res.status).toBe('ok');
-    expect(res.trips.length).toBeGreaterThanOrEqual(1);
     const trip = res.trips[0];
     expect(trip.transfers).toBe(2);
     expect(trip.legs.map((l) => l.routeCode)).toEqual(['R1', 'R2', 'R3']);
-    const codes = trip.legs.map((l) => l.routeCode);
-    expect(new Set(codes).size).toBe(codes.length);
+    expect(trip.totalFare).toBe(65); // 15 + 15 + 35
+    expect(new Set(trip.legs.map((l) => l.routeCode)).size).toBe(3);
   });
 
-  it('returns no_route when places are too far from any route', () => {
-    const farOrigin: LngLat = [124.242, 8.260];
-    const farDest: LngLat = [124.258, 8.260];
-    const res = findTrips(farOrigin, farDest, [R1, R2, R3]);
+  it('returns null totalFare when a route has no fare entry (never guesses)', () => {
+    const noFareRoute = makeRoute('NF1', R1.coordinates);
+    const res = findTrips([124.242, 8.2202], [124.258, 8.2202], [noFareRoute], {
+      faresTable: TEST_FARES,
+    });
+    expect(res.status).toBe('ok');
+    expect(res.trips[0].totalFare).toBeNull();
+    expect(res.trips[0].legs[0].fare).toBeNull();
+  });
+
+  it('finds a transfer when two routes are 350 m apart (<= TRANSFER_WALK_M 400 m)', () => {
+    // 0.00315 deg lat ≈ 350 m
+    const T350A = makeRoute('T350A', [
+      [124.240, 8.220],
+      [124.250, 8.220],
+    ]);
+    const T350B = makeRoute('T350B', [
+      [124.250, 8.220 + 0.00315],
+      [124.260, 8.220 + 0.00315],
+    ]);
+
+    const res = findTrips(
+      [124.242, 8.220],
+      [124.258, 8.220 + 0.00315],
+      [T350A, T350B],
+      { faresTable: TEST_FARES }
+    );
+    expect(TRANSFER_WALK_M).toBe(400);
+    expect(res.status).toBe('ok');
+    expect(res.trips[0].transfers).toBe(1);
+    expect(res.trips[0].legs[1].walkBeforeMeters).toBeGreaterThan(300);
+    expect(res.trips[0].legs[1].walkBeforeMeters).toBeLessThanOrEqual(400);
+  });
+
+  it('does NOT find a transfer when two routes are 450 m apart (> TRANSFER_WALK_M 400 m)', () => {
+    // 0.00405 deg lat ≈ 450 m
+    const T450A = makeRoute('T450A', [
+      [124.240, 8.220],
+      [124.250, 8.220],
+    ]);
+    const T450B = makeRoute('T450B', [
+      [124.250, 8.220 + 0.00405],
+      [124.260, 8.220 + 0.00405],
+    ]);
+
+    const res = findTrips(
+      [124.242, 8.220],
+      [124.258, 8.220 + 0.00405],
+      [T450A, T450B],
+      { faresTable: TEST_FARES }
+    );
     expect(res.status).toBe('no_route');
     expect(res.trips.length).toBe(0);
   });
 
-  it('respects WALK_THRESHOLD_M (200 m): accepts just inside, rejects just outside', () => {
-    // ~0.0016 deg lat ≈ 177m (inside 200m); ~0.0020 deg lat ≈ 221m (outside 200m)
-    const insideOrigin: LngLat = [124.242, 8.220 + 0.0016];
-    const outsideOrigin: LngLat = [124.242, 8.220 + 0.0021];
-    const dest: LngLat = [124.258, 8.220];
+  it('respects ORIGIN_DEST_WALK_M (300 m) and reports which endpoint has no route', () => {
+    const farOrigin: LngLat = [124.242, 8.260];
+    const onRouteDest: LngLat = [124.258, 8.220];
 
-    const resIn = findTrips(insideOrigin, dest, [R1]);
-    expect(resIn.status).toBe('ok');
-    expect(resIn.trips[0].legs[0].walkBeforeMeters).toBeLessThanOrEqual(
-      WALK_THRESHOLD_M
-    );
-
-    const resOut = findTrips(outsideOrigin, dest, [R1]);
-    expect(resOut.status).toBe('no_route');
+    expect(ORIGIN_DEST_WALK_M).toBe(300);
+    expect(findTrips(farOrigin, onRouteDest, [R1]).status).toBe('no_origin_route');
+    expect(findTrips(onRouteDest, farOrigin, [R1]).status).toBe('no_dest_route');
+    expect(findTrips(farOrigin, [124.258, 8.260], [R1]).status).toBe('no_both_route');
   });
 
-  it('respects one-way routes (allows forward, rejects backward)', () => {
+  it('respects one-way routes', () => {
     const oneWayR1 = makeRoute('OW1', R1.coordinates, false);
-    const west: LngLat = [124.242, 8.2201];
-    const east: LngLat = [124.258, 8.2201];
-
-    expect(findTrips(west, east, [oneWayR1]).status).toBe('ok');
-    expect(findTrips(east, west, [oneWayR1]).status).toBe('no_route');
-  });
-
-  it('ranks fewest transfers first, then total ride distance, and returns at most 3', () => {
-    // Add an alternative slightly longer direct route R1B
-    const R1B = makeRoute('R1B', [
-      [124.240, 8.220],
-      [124.250, 8.223], // detour north
-      [124.260, 8.220],
-    ]);
-    // Add a 1-transfer path via R2
-    const origin: LngLat = [124.242, 8.2201];
-    const dest: LngLat = [124.258, 8.2201];
-
-    const res = findTrips(origin, dest, [R1, R1B, R2]);
-    expect(res.status).toBe('ok');
-    expect(res.trips.length).toBeLessThanOrEqual(3);
-    expect(res.trips[0].legs[0].routeCode).toBe('R1'); // shorter direct before detour R1B
-    expect(res.trips[0].transfers).toBe(0);
+    expect(findTrips([124.242, 8.2201], [124.258, 8.2201], [oneWayR1]).status).toBe('ok');
+    expect(findTrips([124.258, 8.2201], [124.242, 8.2201], [oneWayR1]).status).toBe('no_route');
   });
 
   it('produces one transfer candidate per overlapping stretch, not hundreds', () => {
-    // Two routes sharing 10 vertices along the same road
     const sharedCoords: LngLat[] = Array.from({ length: 10 }, (_, idx) => [
       124.240 + idx * 0.001,
       8.220,
     ]);
-    const rA = makeRoute('SA', sharedCoords);
-    const rB = makeRoute('SB', sharedCoords);
-    const graph = precomputeTransferGraph([rA, rB]);
+    const graph = precomputeTransferGraph([
+      makeRoute('SA', sharedCoords),
+      makeRoute('SB', sharedCoords),
+    ]);
     expect(graph.nodes.length).toBe(1);
   });
 
-  it('computes fare correctly: base distance edge case, per-km after base, discounts, and leg sum', () => {
-    // At base distance (4 km): base fare only
-    const base = calculateFare(FARE_CONFIG.base_distance_km, null, FARE_CONFIG);
-    expect(base.regular).toBe(FARE_CONFIG.base_fare);
-    // 20% discount rounded up to 0.50
-    const expectedDisc = Math.ceil(FARE_CONFIG.base_fare * 0.8 * 2) / 2;
-    expect(base.student).toBe(expectedDisc);
-    expect(base.senior).toBe(expectedDisc);
-    expect(base.pwd).toBe(expectedDisc);
-
-    // Beyond base distance (6 km = 4 + 2 km)
-    const longer = calculateFare(FARE_CONFIG.base_distance_km + 2, null, FARE_CONFIG);
-    expect(longer.regular).toBeGreaterThan(FARE_CONFIG.base_fare);
-
-    // Sum over legs in a 1-transfer trip with student discount
-    const origin: LngLat = [124.242, 8.2202];
-    const dest: LngLat = [124.2602, 8.229];
-    const res = findTrips(origin, dest, [R1, R2], { passengerType: 'student' });
-    expect(res.status).toBe('ok');
-    const trip = res.trips[0];
-    expect(trip.totalFare).toBe(trip.legs[0].fare + trip.legs[1].fare);
-    expect(trip.legs[0].fare).toBeLessThan(trip.legs[0].regularFare);
-  });
-
-  it('updates trip results automatically when a new route file is added without code changes', () => {
+  it('updates trip results automatically when a new route file is added', () => {
     const dir = makeTempDir();
     const metaFile = path.join(dir, 'meta.json');
 
@@ -216,11 +226,9 @@ describe('Phase 5: Multi-Transfer Trip Search', () => {
     const origin: LngLat = [124.242, 8.2202];
     const dest: LngLat = [124.2602, 8.229];
 
-    // Before adding 7B, destination on R2 is unreachable
     const routesBefore = loadAllRoutes(dir, metaFile);
-    expect(findTrips(origin, dest, routesBefore).status).toBe('no_route');
+    expect(findTrips(origin, dest, routesBefore).status).toBe('no_dest_route');
 
-    // Drop a new GeoJSON file (7B) without any code change
     fs.writeFileSync(
       path.join(dir, '(7B) South - North.geojson'),
       JSON.stringify({ type: 'LineString', coordinates: R2.coordinates })

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useEffect } from 'react';
-import { Route, LngLat } from '@/lib/types';
+import { DirectoryRouteEntry, Route, LngLat } from '@/lib/types';
 import { MapContainer } from '@/components/map/MapContainer';
 import { DraggableSheet, SnapHeight } from '@/components/sheet/DraggableSheet';
 import { RouteList } from '@/components/routes/RouteList';
@@ -22,6 +22,7 @@ type AppTab = 'routes' | 'trip';
 
 interface AppShellProps {
   initialRoutes: Route[];
+  initialDirectory?: DirectoryRouteEntry[];
   initialSelectedCode?: string;
   initialTripOrigin?: LngLat | null;
   initialTripDestination?: LngLat | null;
@@ -29,6 +30,7 @@ interface AppShellProps {
 
 export function AppShell({
   initialRoutes,
+  initialDirectory = [],
   initialSelectedCode,
   initialTripOrigin,
   initialTripDestination,
@@ -49,9 +51,6 @@ export function AppShell({
   const [snap, setSnap] = useState<SnapHeight>('half');
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
-  const [boardKm, setBoardKm] = useState<number>(0);
-  const [alightKm, setAlightKm] = useState<number>(initialSelected?.lengthKm ?? 0);
-  const [tapStep, setTapStep] = useState<'board' | 'alight'>('board');
 
   // ── Trip-search state ─────────────────────────────────────────────────
   const [originPin, setOriginPin] = useState<LngLat | null>(initialTripOrigin ?? null);
@@ -82,17 +81,11 @@ export function AppShell({
   const handleSelectRoute = useCallback((route: Route | null) => {
     setSelectedRoute(route);
     if (route) {
-      setBoardKm(0);
-      setAlightKm(route.lengthKm);
-      setTapStep('board');
       setSnap('half');
       if (typeof window !== 'undefined') {
         window.history.pushState(null, '', `/routes/${route.code}`);
       }
     } else {
-      setBoardKm(0);
-      setAlightKm(0);
-      setTapStep('board');
       if (typeof window !== 'undefined') {
         window.history.pushState(null, '', '/');
       }
@@ -111,11 +104,6 @@ export function AppShell({
           ) ?? null;
         setActiveTab('routes');
         setSelectedRoute(found);
-        if (found) {
-          setBoardKm(0);
-          setAlightKm(found.lengthKm);
-          setTapStep('board');
-        }
       } else if (!path.startsWith('/trip')) {
         setSelectedRoute(null);
       }
@@ -123,31 +111,6 @@ export function AppShell({
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [initialRoutes]);
-
-  const handleMapClickRoutePoint = useCallback(
-    (km: number) => {
-      if (!selectedRoute) return;
-      const clampedKm = Math.max(
-        0,
-        Math.min(selectedRoute.lengthKm, Number(km.toFixed(2)))
-      );
-      if (tapStep === 'board') {
-        setBoardKm(clampedKm);
-        setTapStep('alight');
-      } else {
-        setAlightKm(clampedKm);
-        setTapStep('board');
-      }
-    },
-    [selectedRoute, tapStep]
-  );
-
-  const handleResetSegment = useCallback(() => {
-    if (!selectedRoute) return;
-    setBoardKm(0);
-    setAlightKm(selectedRoute.lengthKm);
-    setTapStep('board');
-  }, [selectedRoute]);
 
   // ── Trip-search handlers ──────────────────────────────────────────────
   const runSearch = useCallback(
@@ -260,11 +223,6 @@ export function AppShell({
         selectedRoute={activeTab === 'routes' ? selectedRoute : null}
         onSelectRoute={handleSelectRoute}
         onOpenAbout={() => setIsAboutOpen(true)}
-        boardKm={boardKm}
-        alightKm={alightKm}
-        onMapClickRoutePoint={
-          activeTab === 'routes' ? handleMapClickRoutePoint : undefined
-        }
         awaitingPin={activeTab === 'trip' ? awaitingPin : null}
         onMapPinDrop={activeTab === 'trip' ? handleMapPinDrop : undefined}
         tripResult={activeTab === 'trip' ? activeTripResult : null}
@@ -314,16 +272,11 @@ export function AppShell({
               <RouteDetail
                 route={selectedRoute}
                 onBack={() => handleSelectRoute(null)}
-                boardKm={boardKm}
-                alightKm={alightKm}
-                onChangeBoardKm={setBoardKm}
-                onChangeAlightKm={setAlightKm}
-                onResetSegment={handleResetSegment}
-                tapStep={tapStep}
               />
             ) : (
               <RouteList
                 routes={initialRoutes}
+                directory={initialDirectory}
                 selectedRoute={selectedRoute}
                 onSelectRoute={handleSelectRoute}
                 onOpenAbout={() => setIsAboutOpen(true)}

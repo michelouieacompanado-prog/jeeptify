@@ -49,6 +49,12 @@ export function SearchResults({
         ? 'Origin and destination are very close. You can walk directly.'
         : status === 'outside_bounds'
         ? 'One or both points are outside Iligan City.'
+        : status === 'no_origin_route'
+        ? 'No jeepney route passes near your origin.'
+        : status === 'no_dest_route'
+        ? 'No jeepney route passes near your destination.'
+        : status === 'no_both_route'
+        ? 'No jeepney route passes near your origin or destination.'
         : 'No jeepney route found between these places. Try a nearby landmark.';
 
     return (
@@ -72,8 +78,8 @@ export function SearchResults({
   }
 
   return (
-    <div className="px-3 py-2 space-y-2.5">
-      <div className="flex items-center justify-between">
+    <div className="px-1 py-2 space-y-2.5">
+      <div className="flex items-center justify-between px-1">
         <p className="text-xs text-transit-secondary font-medium">
           {trips.length < 3
             ? `${trips.length} trip${trips.length === 1 ? '' : 's'} found`
@@ -96,10 +102,10 @@ export function SearchResults({
               key={trip.id}
               type="button"
               onClick={() => onSelect(i)}
-              className={`w-full text-left rounded-card border p-3 transition min-h-[64px] ${
+              className={`w-full text-left rounded-[14px] border p-3 transition min-h-[64px] ${
                 isSelected
                   ? 'border-accent bg-accent/5 ring-1 ring-accent/20'
-                  : 'border-black/[0.08] bg-white hover:bg-black/[0.02]'
+                  : 'border-black/[0.08] bg-white/85 hover:bg-white'
               }`}
               aria-pressed={isSelected}
             >
@@ -125,18 +131,28 @@ export function SearchResults({
                 </span>
               </div>
 
-              {/* Fare + Ride km + Arrow */}
+              {/* Fare + Ride km + Walk + Arrow */}
               <div className="flex items-center justify-between">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-sm font-bold font-mono tabular-nums text-transit-text">
-                    {formatPeso(trip.totalFare)}
-                  </span>
-                  <span className="text-[11px] text-transit-secondary">
-                    Estimated fare (unverified)
-                  </span>
+                  {trip.totalFare !== null ? (
+                    <>
+                      <span className="text-sm font-bold font-mono tabular-nums text-transit-text">
+                        {formatPeso(trip.totalFare)}
+                      </span>
+                      <span className="text-[11px] text-transit-secondary">
+                        Estimated fare
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-xs font-medium text-transit-secondary">
+                      Fare not available
+                    </span>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-1 text-xs text-transit-secondary font-mono tabular-nums">
+                <div className="flex items-center gap-1.5 text-xs text-transit-secondary font-mono tabular-nums">
+                  <span>walk about {trip.totalWalkMeters} m</span>
+                  <span>·</span>
                   <span>~{trip.totalRideKm.toFixed(1)} km</span>
                   <ChevronRight className="w-4 h-4" />
                 </div>
@@ -147,7 +163,7 @@ export function SearchResults({
       </div>
 
       <p className="text-[10px] text-transit-secondary text-center pt-1">
-        Tap a trip for step-by-step directions. Fares are unverified estimates.
+        Tap a trip for step-by-step directions. Fares are estimates.
       </p>
     </div>
   );

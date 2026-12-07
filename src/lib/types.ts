@@ -21,7 +21,14 @@ export interface RouteMeta {
   last_verified?: string | null;
   fareRuleId?: string | null;
   observed_fare?: ObservedFare | null;
+  landmarks?: string[];
   notes?: string | null;
+}
+
+export interface DirectoryRouteEntry {
+  code: string;
+  name: string;
+  group: string;
 }
 
 export interface Route {
@@ -43,6 +50,7 @@ export interface Route {
   lastVerified: string | null;
   fareRuleId: string;
   observedFare: ObservedFare | null;
+  landmarks: string[];
   notes: string | null;
   gapWarnings?: string[];
   warnings?: string[];
