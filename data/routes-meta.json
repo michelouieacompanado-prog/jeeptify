@@ -1,0 +1,51 @@
+{
+  "5A": {
+    "code": "5A",
+    "name": "Del Carmen - Greenheights",
+    "group": "5",
+    "color": "#FFB300",
+    "zone": "Del Carmen",
+    "terminals": ["Del Carmen", "Greenheights"],
+    "status": "operating",
+    "source": "LGU Route Directory",
+    "verified": false,
+    "verifiedOn": null,
+    "fareRuleId": "default",
+    "observed_fare": null,
+    "notes": "Unverified route alignment pending field audit."
+  },
+  "6B": {
+    "code": "6B",
+    "name": "Ubaldo Laya - Greenfields",
+    "group": "6",
+    "color": "#0A84FF",
+    "zone": "Ubaldo Laya",
+    "terminals": ["Ubaldo Laya", "Greenfields"],
+    "status": "operating",
+    "source": "LGU Route Directory",
+    "verified": true,
+    "verifiedOn": "2026-11-01",
+    "fareRuleId": "default",
+    "observed_fare": {
+      "regular": 15.0,
+      "student": 12.0,
+      "date": "2026-11-15"
+    },
+    "notes": "Key corridor connecting Ubaldo Laya to Greenfields via city center."
+  },
+  "6C": {
+    "code": "6C",
+    "name": "Noria - Ubaldo Laya",
+    "group": "6",
+    "color": "#FF6B00",
+    "zone": "Noria",
+    "terminals": ["Noria", "Ubaldo Laya"],
+    "status": "operating",
+    "source": "LGU Route Directory",
+    "verified": true,
+    "verifiedOn": "2026-11-01",
+    "fareRuleId": "default",
+    "observed_fare": null,
+    "notes": "Connects Noria and Ubaldo Laya."
+  }
+}

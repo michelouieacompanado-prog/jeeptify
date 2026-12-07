@@ -1,0 +1,14 @@
+{
+  "placeholder": true,
+  "note": "unverified, replace with real LTFRB values",
+  "base_fare": 13.0,
+  "base_distance_km": 4.0,
+  "per_km_rate": 1.8,
+  "rounding": "ceil_0.50",
+  "discounts": {
+    "regular": 0.0,
+    "student": 0.2,
+    "senior": 0.2,
+    "pwd": 0.2
+  }
+}

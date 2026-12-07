@@ -1,0 +1,154 @@
+'use client';
+
+import React from 'react';
+import { TripResult, SearchStatus } from '@/lib/find-rides';
+import { Badge } from '@/components/ui/Badge';
+import { ArrowRight, AlertCircle, Loader2, ChevronRight } from 'lucide-react';
+
+interface SearchResultsProps {
+  status: SearchStatus;
+  trips: TripResult[];
+  isSearching: boolean;
+  selectedIndex: number | null;
+  onSelect: (index: number) => void;
+  onClear: () => void;
+}
+
+function formatPeso(amount: number): string {
+  return `₱${amount.toFixed(2)}`;
+}
+
+function transferLabel(transfers: number): string {
+  if (transfers === 0) return 'Direct';
+  if (transfers === 1) return '1 transfer';
+  return `${transfers} transfers`;
+}
+
+export function SearchResults({
+  status,
+  trips,
+  isSearching,
+  selectedIndex,
+  onSelect,
+  onClear,
+}: SearchResultsProps) {
+  if (isSearching) {
+    return (
+      <div className="px-4 py-8 text-center space-y-2">
+        <Loader2 className="w-5 h-5 animate-spin text-accent mx-auto" />
+        <p className="text-sm font-medium text-transit-text">
+          Finding jeepney routes...
+        </p>
+      </div>
+    );
+  }
+
+  if (status !== 'ok' || trips.length === 0) {
+    const message =
+      status === 'too_close'
+        ? 'Origin and destination are very close. You can walk directly.'
+        : status === 'outside_bounds'
+        ? 'One or both points are outside Iligan City.'
+        : 'No jeepney route found between these places. Try a nearby landmark.';
+
+    return (
+      <div className="px-4 py-6 text-center space-y-2.5">
+        <AlertCircle className="w-6 h-6 text-transit-secondary mx-auto" />
+        <p className="text-sm font-semibold text-transit-text">
+          {status === 'too_close' ? 'Short walk' : 'No route found'}
+        </p>
+        <p className="text-xs text-transit-secondary leading-relaxed">
+          {message}
+        </p>
+        <button
+          type="button"
+          onClick={onClear}
+          className="mt-2 px-4 min-h-[40px] rounded-control text-xs font-medium text-accent border border-black/[0.08] hover:bg-black/[0.03]"
+        >
+          Try another search
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-3 py-2 space-y-2.5">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-transit-secondary font-medium">
+          {trips.length < 3
+            ? `${trips.length} trip${trips.length === 1 ? '' : 's'} found`
+            : 'Best 3 trips'}
+        </p>
+        <button
+          type="button"
+          onClick={onClear}
+          className="text-xs font-medium text-accent hover:underline"
+        >
+          New search
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        {trips.map((trip, i) => {
+          const isSelected = selectedIndex === i;
+          return (
+            <button
+              key={trip.id}
+              type="button"
+              onClick={() => onSelect(i)}
+              className={`w-full text-left rounded-card border p-3 transition min-h-[64px] ${
+                isSelected
+                  ? 'border-accent bg-accent/5 ring-1 ring-accent/20'
+                  : 'border-black/[0.08] bg-white hover:bg-black/[0.02]'
+              }`}
+              aria-pressed={isSelected}
+            >
+              {/* Route sequence badges + transfer pill */}
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-1 flex-wrap">
+                  {trip.legs.map((leg, idx) => (
+                    <React.Fragment key={`${leg.routeCode}-${idx}`}>
+                      {idx > 0 && (
+                        <ArrowRight className="w-3 h-3 text-transit-secondary" />
+                      )}
+                      <Badge
+                        code={leg.routeCode}
+                        color={leg.routeColor}
+                        size="sm"
+                      />
+                    </React.Fragment>
+                  ))}
+                </div>
+
+                <span className="text-[11px] font-medium text-transit-secondary bg-black/[0.04] px-2 py-0.5 rounded-full shrink-0">
+                  {transferLabel(trip.transfers)}
+                </span>
+              </div>
+
+              {/* Fare + Ride km + Arrow */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-sm font-bold font-mono tabular-nums text-transit-text">
+                    {formatPeso(trip.totalFare)}
+                  </span>
+                  <span className="text-[11px] text-transit-secondary">
+                    Estimated fare (unverified)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 text-xs text-transit-secondary font-mono tabular-nums">
+                  <span>~{trip.totalRideKm.toFixed(1)} km</span>
+                  <ChevronRight className="w-4 h-4" />
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="text-[10px] text-transit-secondary text-center pt-1">
+        Tap a trip for step-by-step directions. Fares are unverified estimates.
+      </p>
+    </div>
+  );
+}
