@@ -1,10 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Route } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
 import { getRouteFareEntry } from '@/lib/fares';
-import { ArrowLeft, Info } from 'lucide-react';
+import { ArrowLeft, Info, Share2, Check } from 'lucide-react';
 
 interface RouteDetailProps {
   route: Route;
@@ -17,6 +17,29 @@ function formatPeso(amount: number): string {
 
 export function RouteDetail({ route, onBack }: RouteDetailProps) {
   const fareEntry = getRouteFareEntry(route.code);
+  const [copied, setCopied] = useState(false);
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Jeeptify — (${route.code}) ${route.name}`,
+          url,
+        });
+        return;
+      } catch {
+        // Fallback to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -30,6 +53,25 @@ export function RouteDetail({ route, onBack }: RouteDetailProps) {
         >
           <ArrowLeft className="w-4 h-4" />
           All routes
+        </button>
+
+        <button
+          type="button"
+          onClick={handleShare}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors min-h-[36px]"
+          aria-label="Share route link"
+        >
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Copied</span>
+            </>
+          ) : (
+            <>
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Share</span>
+            </>
+          )}
         </button>
       </div>
 

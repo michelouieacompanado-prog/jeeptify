@@ -4,6 +4,7 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { LngLat } from '@/lib/types';
 import { APP_CONFIG } from '@/lib/config';
 import { PassengerType } from '@/lib/find-rides';
+import { LocalLandmark, searchLocalLandmarks } from '@/lib/landmarks';
 import { ArrowUpDown, LocateFixed, MapPin, AlertCircle } from 'lucide-react';
 
 export interface PhotonFeature {
@@ -77,6 +78,7 @@ export function TripSearch({
   const [originText, setOriginText] = useState('');
   const [destText, setDestText] = useState('');
   const [suggestions, setSuggestions] = useState<PhotonFeature[]>([]);
+  const [localMatches, setLocalMatches] = useState<LocalLandmark[]>([]);
   const [loading, setLoading] = useState(false);
   const [geocodeMessage, setGeocodeMessage] = useState<string | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -135,6 +137,7 @@ export function TripSearch({
       if (field === 'origin') setOriginText(value);
       else setDestText(value);
       setSuggestions([]);
+      setLocalMatches(searchLocalLandmarks(value));
       setGeocodeMessage(null);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => {
@@ -142,6 +145,23 @@ export function TripSearch({
       }, APP_CONFIG.geocoder.debounceMs);
     },
     [geocodeQuery]
+  );
+
+  const handleLocalSelect = useCallback(
+    (landmark: LocalLandmark) => {
+      if (focus === 'origin') {
+        setOriginText(landmark.name);
+        onSetOrigin(landmark.coordinates, landmark.name);
+      } else if (focus === 'destination') {
+        setDestText(landmark.name);
+        onSetDestination(landmark.coordinates, landmark.name);
+      }
+      setSuggestions([]);
+      setLocalMatches([]);
+      setGeocodeMessage(null);
+      setFocus(null);
+    },
+    [focus, onSetOrigin, onSetDestination]
   );
 
   const handleSuggestionSelect = useCallback(
@@ -159,6 +179,7 @@ export function TripSearch({
         onSetDestination(coords, label);
       }
       setSuggestions([]);
+      setLocalMatches([]);
       setGeocodeMessage(null);
       setFocus(null);
     },
@@ -217,10 +238,12 @@ export function TripSearch({
               onBlur={() => setTimeout(() => setFocus(null), 180)}
               onChange={(e) => handleInputChange(e.target.value, 'origin')}
             />
-            {focus === 'origin' && (suggestions.length > 0 || loading) && (
+            {focus === 'origin' && (localMatches.length > 0 || suggestions.length > 0 || loading) && (
               <SuggestionDropdown
+                localMatches={localMatches}
                 suggestions={suggestions}
                 loading={loading}
+                onSelectLocal={handleLocalSelect}
                 onSelect={handleSuggestionSelect}
               />
             )}
@@ -273,10 +296,12 @@ export function TripSearch({
               onBlur={() => setTimeout(() => setFocus(null), 180)}
               onChange={(e) => handleInputChange(e.target.value, 'destination')}
             />
-            {focus === 'destination' && (suggestions.length > 0 || loading) && (
+            {focus === 'destination' && (localMatches.length > 0 || suggestions.length > 0 || loading) && (
               <SuggestionDropdown
+                localMatches={localMatches}
                 suggestions={suggestions}
                 loading={loading}
+                onSelectLocal={handleLocalSelect}
                 onSelect={handleSuggestionSelect}
               />
             )}
@@ -388,16 +413,40 @@ export function TripSearch({
 }
 
 function SuggestionDropdown({
+  localMatches,
   suggestions,
   loading,
+  onSelectLocal,
   onSelect,
 }: {
+  localMatches: LocalLandmark[];
   suggestions: PhotonFeature[];
   loading: boolean;
+  onSelectLocal: (lm: LocalLandmark) => void;
   onSelect: (f: PhotonFeature) => void;
 }) {
   return (
     <div className="absolute top-full left-0 right-0 mt-2 bg-white/95 backdrop-blur-xl rounded-card shadow-float border border-black/[0.08] z-50 overflow-hidden max-h-56 overflow-y-auto">
+      {localMatches.map((lm) => (
+        <button
+          key={lm.name}
+          type="button"
+          className="w-full text-left px-3 py-2.5 text-xs bg-accent/[0.04] hover:bg-accent/[0.09] border-b border-black/[0.05] flex items-center justify-between gap-2"
+          onMouseDown={() => onSelectLocal(lm)}
+        >
+          <div className="min-w-0">
+            <span className="font-semibold text-transit-text block truncate">
+              {lm.name}
+            </span>
+            <span className="text-transit-secondary text-[11px] block truncate">
+              {lm.area}, Iligan City
+            </span>
+          </div>
+          <span className="text-[10px] font-medium text-accent shrink-0">
+            Landmark
+          </span>
+        </button>
+      ))}
       {loading && (
         <div className="px-3 py-2.5 text-xs text-transit-secondary">
           Searching Iligan City...

@@ -1,10 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { TripResult } from '@/lib/find-rides';
 import { LngLat } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
-import { ArrowLeft, ArrowRight, Footprints, Bus, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Footprints, Bus, AlertCircle, Share2, Check } from 'lucide-react';
 
 interface TripDetailProps {
   trip: TripResult;
@@ -34,10 +34,35 @@ export function TripDetail({
   destinationLabel,
   onBack,
 }: TripDetailProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    const summary = trip.legs.map((l) => l.routeCode).join(' -> ');
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `Jeeptify Trip: ${summary}`,
+          url,
+        });
+        return;
+      } catch {
+        // Fallback to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Ignore
+    }
+  };
+
   return (
     <div className="px-3 py-2 space-y-4">
       {/* Back button */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
@@ -46,9 +71,29 @@ export function TripDetail({
           <ArrowLeft className="w-4 h-4" />
           All trip options
         </button>
-        <span className="text-xs font-medium text-transit-secondary bg-black/[0.04] px-2.5 py-0.5 rounded-full">
-          {formatPassenger(trip.passengerType)}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-medium text-transit-secondary bg-black/[0.04] px-2.5 py-0.5 rounded-full">
+            {formatPassenger(trip.passengerType)}
+          </span>
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex items-center gap-1 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors min-h-[32px]"
+            aria-label="Share trip link"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Share</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Trip summary header */}
