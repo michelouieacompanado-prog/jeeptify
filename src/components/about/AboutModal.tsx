@@ -1,15 +1,22 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { X, ExternalLink, ShieldCheck, AlertCircle } from 'lucide-react';
+import Link from 'next/link';
+import { X, ExternalLink, ShieldCheck, AlertCircle, Flag } from 'lucide-react';
 
 interface AboutModalProps {
   isOpen: boolean;
   onClose: () => void;
   routeCount: number;
+  onOpenReport?: () => void;
 }
 
-export function AboutModal({ isOpen, onClose, routeCount }: AboutModalProps) {
+export function AboutModal({
+  isOpen,
+  onClose,
+  routeCount,
+  onOpenReport,
+}: AboutModalProps) {
   useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -109,17 +116,34 @@ export function AboutModal({ isOpen, onClose, routeCount }: AboutModalProps) {
             </p>
           </div>
 
-          {/* Report a Correction */}
-          <div className="pt-2 border-t border-black/[0.06] flex items-center justify-between">
-            <span className="font-medium text-transit-text">
-              Found an incorrect route?
-            </span>
-            <a
-              href="mailto:corrections@jeeptify.local?subject=Jeeptify%20Route%20Correction"
-              className="inline-flex items-center gap-1 font-semibold text-accent hover:underline min-h-[44px]"
+          {/* Report a Correction & Privacy */}
+          <div className="pt-2 border-t border-black/[0.06] flex items-center justify-between gap-2">
+            <Link
+              href="/privacy"
+              className="text-xs font-medium text-transit-secondary hover:text-transit-text hover:underline min-h-[44px] inline-flex items-center"
             >
-              Report a correction <ExternalLink className="w-3 h-3" />
-            </a>
+              Privacy Policy
+            </Link>
+            {onOpenReport ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenReport();
+                }}
+                className="inline-flex items-center gap-1 font-semibold text-accent hover:underline min-h-[44px]"
+              >
+                <Flag className="w-3.5 h-3.5" />
+                Report a correction
+              </button>
+            ) : (
+              <a
+                href="mailto:corrections@jeeptify.local?subject=Jeeptify%20Route%20Correction"
+                className="inline-flex items-center gap-1 font-semibold text-accent hover:underline min-h-[44px]"
+              >
+                Report a correction <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
         </div>
       </div>
