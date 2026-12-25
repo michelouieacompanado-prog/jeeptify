@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { TripResult, SearchStatus } from '@/lib/find-rides';
+import { estimateTripEta } from '@/lib/eta';
 import { Badge } from '@/components/ui/Badge';
 import { ArrowRight, AlertCircle, Loader2, ChevronRight } from 'lucide-react';
 
@@ -97,6 +98,11 @@ export function SearchResults({
       <div className="space-y-2">
         {trips.map((trip, i) => {
           const isSelected = selectedIndex === i;
+          const eta = estimateTripEta(
+            trip.totalRideKm,
+            trip.totalWalkMeters,
+            trip.legs.length
+          );
           return (
             <button
               key={trip.id}
@@ -151,9 +157,11 @@ export function SearchResults({
                 </div>
 
                 <div className="flex items-center gap-1.5 text-xs text-transit-secondary font-mono tabular-nums">
-                  <span>walk about {trip.totalWalkMeters} m</span>
+                  <span className="font-sans font-semibold text-transit-text">
+                    {eta.label}
+                  </span>
                   <span>·</span>
-                  <span>~{trip.totalRideKm.toFixed(1)} km</span>
+                  <span>walk {trip.totalWalkMeters} m</span>
                   <ChevronRight className="w-4 h-4" />
                 </div>
               </div>
