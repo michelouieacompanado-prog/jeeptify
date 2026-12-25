@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { X, ExternalLink, ShieldCheck, AlertCircle, Flag } from 'lucide-react';
+import { X, ExternalLink, ShieldCheck, AlertCircle, Flag, Compass } from 'lucide-react';
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -114,6 +114,33 @@ export function AboutModal({
               OpenStreetMap contributors&apos; data; map tiles are served via
               OpenFreeMap.
             </p>
+          </div>
+
+          {/* First-Timer Jeepney Riding Guide */}
+          <div className="space-y-1.5 p-3 rounded-card bg-accent/[0.05] border border-accent/15">
+            <h3 className="font-semibold text-transit-text text-sm flex items-center gap-1.5">
+              <Compass className="w-4 h-4 text-accent" />
+              First-Timer Iligan Jeepney Guide
+            </h3>
+            <ul className="list-disc pl-4 space-y-1 text-transit-secondary">
+              <li>
+                <strong>Route codes:</strong> Check the front windshield or side
+                signboard (e.g. <span className="font-mono font-semibold text-transit-text">6B</span>,{' '}
+                <span className="font-mono font-semibold text-transit-text">6C</span>,{' '}
+                <span className="font-mono font-semibold text-transit-text">7A</span>).
+                Routes share group numbers by corridor (Groups 1–9).
+              </li>
+              <li>
+                <strong>Getting off:</strong> Say{' '}
+                <em>&ldquo;Lugar lang!&rdquo;</em> (Bisaya) or{' '}
+                <em>&ldquo;Para po!&rdquo;</em> clearly before your drop-off spot.
+              </li>
+              <li>
+                <strong>Paying fare:</strong> Pass your fare forward saying{' '}
+                <em>&ldquo;Palihug ko, plete&rdquo;</em> and mention if you are
+                a Student, Senior, or PWD (keep a valid ID ready).
+              </li>
+            </ul>
           </div>
 
           {/* Report a Correction & Privacy */}
