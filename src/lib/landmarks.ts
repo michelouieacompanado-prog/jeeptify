@@ -10,69 +10,86 @@ export interface LocalLandmark {
 }
 
 /**
- * Curated major Iligan City landmarks with categories for quick map filtering
- * and disambiguating place search (e.g. MSU-IIT Tibanga campus vs downtown coop).
+ * Curated major Iligan City landmarks using exact verified OpenStreetMap coordinates.
  */
 export const ILIGAN_LANDMARKS: LocalLandmark[] = [
   {
     name: 'Iligan City Hall',
     area: 'Buhanginan Hills',
     category: 'civic',
-    coordinates: [124.2518, 8.226],
+    coordinates: [124.251805, 8.226042],
+  },
+  {
+    name: 'Iligan Public Plaza',
+    area: 'Poblacion',
+    category: 'civic',
+    coordinates: [124.237167, 8.228532],
   },
   {
     name: 'MSU-IIT (Tibanga Campus)',
     area: 'Tibanga',
     category: 'school',
-    coordinates: [124.2442, 8.2413],
+    coordinates: [124.243514, 8.241576],
   },
   {
-    name: 'Iligan City Public Plaza',
-    area: 'Poblacion',
-    category: 'civic',
-    coordinates: [124.2415, 8.2285],
-  },
-  {
-    name: 'Gregorio T. Lluch Memorial Hospital',
-    area: 'Pala-o',
-    category: 'hospital',
-    coordinates: [124.2535, 8.2275],
-  },
-  {
-    name: 'Dr. Uy Hospital',
-    area: 'Poblacion',
-    category: 'hospital',
-    coordinates: [124.2401, 8.2266],
-  },
-  {
-    name: 'Iligan Medical Center Hospital',
-    area: 'Pala-o',
-    category: 'hospital',
-    coordinates: [124.2504, 8.2302],
-  },
-  {
-    name: 'Robinsons Place Iligan',
-    area: 'Tubod',
-    category: 'mall',
-    coordinates: [124.2368, 8.2156],
-  },
-  {
-    name: 'Gaisano Mall Iligan',
-    area: 'Poblacion',
-    category: 'mall',
-    coordinates: [124.2403, 8.2268],
-  },
-  {
-    name: "St. Michael's College",
-    area: 'Poblacion',
+    name: "Saint Michael's College",
+    area: 'Tibanga',
     category: 'school',
-    coordinates: [124.2389, 8.2292],
+    coordinates: [124.249751, 8.23931],
+  },
+  {
+    name: 'Iligan City National High School',
+    area: 'Mahayahay',
+    category: 'school',
+    coordinates: [124.239447, 8.225281],
   },
   {
     name: 'Lanao Chung Hua School',
     area: 'Pala-o',
     category: 'school',
-    coordinates: [124.2528, 8.2296],
+    coordinates: [124.254075, 8.230336],
+  },
+  {
+    name: 'Robinsons Place Iligan',
+    area: 'Tubod',
+    category: 'mall',
+    coordinates: [124.23867, 8.218691],
+  },
+  {
+    name: 'Gaisano Mall Iligan',
+    area: 'Villaverde / Roxas Ave',
+    category: 'mall',
+    coordinates: [124.241392, 8.230753],
+  },
+  {
+    name: 'Gregorio T. Lluch Memorial Hospital',
+    area: 'Pala-o',
+    category: 'hospital',
+    coordinates: [124.254552, 8.225999],
+  },
+  {
+    name: 'Dr. Uy Hospital',
+    area: 'Poblacion',
+    category: 'hospital',
+    coordinates: [124.240532, 8.227282],
+  },
+  {
+    name: 'Iligan Medical Center Hospital',
+    area: 'Pala-o',
+    category: 'hospital',
+    coordinates: [124.249168, 8.230806],
+  },
+  {
+    name: 'Adventist Medical Center',
+    area: 'San Miguel',
+    category: 'hospital',
+    coordinates: [124.247376, 8.240753],
+  },
+  {
+    name: 'Mercy Community Hospital',
+    area: 'Camague',
+    category: 'hospital',
+    coordinates: [124.230886, 8.215024],
   },
 ];
 
