@@ -1,15 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Route } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
 import { getRouteFareEntry } from '@/lib/fares';
-import { ArrowLeft, Info, Share2, Check, Star } from 'lucide-react';
+import { precomputeTransferGraph, TRANSFER_WALK_M } from '@/lib/find-rides';
+import {
+  ArrowLeft,
+  Info,
+  Share2,
+  Check,
+  Star,
+  GitCompareArrows,
+  X,
+  Flag,
+} from 'lucide-react';
 
 interface RouteDetailProps {
   route: Route;
+  allRoutes?: Route[];
+  compareRoute?: Route | null;
+  onSelectCompareRoute?: (route: Route | null) => void;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
+  onReportIssue?: () => void;
   onBack: () => void;
 }
 
@@ -19,12 +33,33 @@ function formatPeso(amount: number): string {
 
 export function RouteDetail({
   route,
+  allRoutes = [],
+  compareRoute = null,
+  onSelectCompareRoute,
   isFavorite = false,
   onToggleFavorite,
+  onReportIssue,
   onBack,
 }: RouteDetailProps) {
   const fareEntry = getRouteFareEntry(route.code);
+  const compareFareEntry = compareRoute
+    ? getRouteFareEntry(compareRoute.code)
+    : null;
   const [copied, setCopied] = useState(false);
+
+  const otherRoutes = useMemo(
+    () => allRoutes.filter((r) => r.code !== route.code),
+    [allRoutes, route.code]
+  );
+
+  // Closest transfer point between route and compareRoute (within TRANSFER_WALK_M)
+  const transferInfo = useMemo(() => {
+    if (!compareRoute) return null;
+    const graph = precomputeTransferGraph([route, compareRoute], TRANSFER_WALK_M);
+    if (graph.nodes.length === 0) return { connected: false, minWalkM: null };
+    const minWalkM = Math.min(...graph.nodes.map((n) => n.walkMeters));
+    return { connected: true, minWalkM, count: graph.nodes.length };
+  }, [route, compareRoute]);
 
   const handleShare = async () => {
     const url = window.location.href;
@@ -88,24 +123,29 @@ export function RouteDetail({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors min-h-[36px]"
             aria-label="Share route link"
           >
-          {copied ? (
-            <>
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Copied</span>
-            </>
-          ) : (
-            <>
-              <Share2 className="w-3.5 h-3.5" />
-              <span>Share</span>
-            </>
-          )}
-        </button>
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Share</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
       {/* Route Identity Header */}
       <div className="flex items-start gap-3">
-        <Badge code={route.code} color={route.color} size="lg" className="mt-0.5 shrink-0" />
+        <Badge
+          code={route.code}
+          color={route.color}
+          size="lg"
+          className="mt-0.5 shrink-0"
+        />
         <div className="min-w-0">
           <h2 className="text-lg font-bold tracking-[-0.02em] text-transit-text leading-snug">
             {route.name}
@@ -185,6 +225,112 @@ export function RouteDetail({
           </span>
         </p>
       </div>
+
+      {/* Compare Two Routes */}
+      {onSelectCompareRoute && otherRoutes.length > 0 && (
+        <div className="rounded-[14px] bg-white/75 backdrop-blur-md border border-black/[0.08] p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="compare-route-select"
+              className="text-xs font-semibold text-transit-text flex items-center gap-1.5"
+            >
+              <GitCompareArrows className="w-3.5 h-3.5 text-accent" />
+              Compare with route
+            </label>
+            {compareRoute && (
+              <button
+                type="button"
+                onClick={() => onSelectCompareRoute(null)}
+                className="text-[11px] text-transit-secondary hover:text-transit-text inline-flex items-center gap-0.5"
+                aria-label="Clear route comparison"
+              >
+                <X className="w-3 h-3" />
+                Clear
+              </button>
+            )}
+          </div>
+
+          <select
+            id="compare-route-select"
+            value={compareRoute?.code ?? ''}
+            onChange={(e) => {
+              const found =
+                otherRoutes.find((r) => r.code === e.target.value) ?? null;
+              onSelectCompareRoute(found);
+            }}
+            className="w-full h-9 px-2.5 rounded-[9px] border border-black/[0.1] bg-white text-xs text-transit-text focus:border-accent focus:outline-none"
+          >
+            <option value="">Select a route to overlay on map...</option>
+            {otherRoutes.map((r) => (
+              <option key={r.code} value={r.code}>
+                ({r.code}) {r.name}
+              </option>
+            ))}
+          </select>
+
+          {compareRoute && (
+            <div className="space-y-2 pt-1 text-xs">
+              <div className="grid grid-cols-3 gap-2 py-2 border-y border-black/[0.06] items-center">
+                <span className="text-transit-secondary">Metric</span>
+                <div className="flex justify-center">
+                  <Badge code={route.code} color={route.color} size="sm" />
+                </div>
+                <div className="flex justify-center">
+                  <Badge
+                    code={compareRoute.code}
+                    color={compareRoute.color}
+                    size="sm"
+                  />
+                </div>
+
+                <span className="text-transit-secondary">Distance</span>
+                <span className="text-center font-mono tabular-nums font-medium text-transit-text">
+                  {route.lengthKm.toFixed(1)} km
+                </span>
+                <span className="text-center font-mono tabular-nums font-medium text-transit-text">
+                  {compareRoute.lengthKm.toFixed(1)} km
+                </span>
+
+                <span className="text-transit-secondary">Regular</span>
+                <span className="text-center font-mono tabular-nums font-medium text-transit-text">
+                  {fareEntry ? formatPeso(fareEntry.regular) : 'N/A'}
+                </span>
+                <span className="text-center font-mono tabular-nums font-medium text-transit-text">
+                  {compareFareEntry ? formatPeso(compareFareEntry.regular) : 'N/A'}
+                </span>
+
+                <span className="text-transit-secondary">Discounted</span>
+                <span className="text-center font-mono tabular-nums text-transit-secondary">
+                  {fareEntry ? formatPeso(fareEntry.student) : 'N/A'}
+                </span>
+                <span className="text-center font-mono tabular-nums text-transit-secondary">
+                  {compareFareEntry ? formatPeso(compareFareEntry.student) : 'N/A'}
+                </span>
+              </div>
+
+              {transferInfo && (
+                <p className="text-[11px] text-transit-secondary">
+                  {transferInfo.connected
+                    ? `Transfer connection: ${transferInfo.count} spot(s) within ${TRANSFER_WALK_M} m (closest walk ~${transferInfo.minWalkM} m).`
+                    : `No direct transfer within ${TRANSFER_WALK_M} m between ${route.code} and ${compareRoute.code}.`}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Report Issue Link */}
+      {onReportIssue && (
+        <button
+          type="button"
+          onClick={onReportIssue}
+          className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text py-2 rounded-control hover:bg-black/[0.04] transition-colors"
+        >
+          <Flag className="w-3.5 h-3.5" />
+          Report a route or fare issue
+        </button>
+      )}
     </div>
   );
 }

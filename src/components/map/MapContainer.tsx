@@ -31,6 +31,7 @@ const CASING_WIDTH = LINE_WIDTH + 3; // 1.5 px white casing each side
 interface MapContainerProps {
   routes: Route[];
   selectedRoute: Route | null;
+  compareRoute?: Route | null;
   onSelectRoute: (route: Route | null) => void;
   onOpenAbout?: () => void;
   /** Trip mode: map click drops an origin or destination pin */
@@ -46,6 +47,7 @@ interface MapContainerProps {
 export function MapContainer({
   routes,
   selectedRoute,
+  compareRoute = null,
   onSelectRoute,
   onOpenAbout,
   awaitingPin,
@@ -75,12 +77,14 @@ export function MapContainer({
 
   const routesRef = useRef(routes);
   const selectedRouteRef = useRef(selectedRoute);
+  const compareRouteRef = useRef(compareRoute);
   const showAllRoutesRef = useRef(showAllRoutes);
   const awaitingPinRef = useRef(awaitingPin);
   const onMapPinDropRef = useRef(onMapPinDrop);
 
   useEffect(() => { routesRef.current = routes; }, [routes]);
   useEffect(() => { selectedRouteRef.current = selectedRoute; }, [selectedRoute]);
+  useEffect(() => { compareRouteRef.current = compareRoute; }, [compareRoute]);
   useEffect(() => { showAllRoutesRef.current = showAllRoutes; }, [showAllRoutes]);
   useEffect(() => { awaitingPinRef.current = awaitingPin; }, [awaitingPin]);
   useEffect(() => { onMapPinDropRef.current = onMapPinDrop; }, [onMapPinDrop]);
@@ -90,6 +94,7 @@ export function MapContainer({
       map: MapLibreMap,
       theRoutes: Route[],
       theSelected: Route | null,
+      theCompare: Route | null,
       showAll: boolean
     ) => {
       if (!map.isStyleLoaded()) return;
@@ -101,13 +106,14 @@ export function MapContainer({
 
         const color = route.color || getRouteColor(route.code);
         const isSelected = theSelected ? theSelected.code === route.code : false;
+        const isCompared = theCompare ? theCompare.code === route.code : false;
 
-        // Draw only the selected route (no faded lines for other routes).
+        // Draw only the selected route (and compared route if comparing), never faded lines.
         // When nothing is selected, routes remain hidden unless "Show all routes" is enabled.
-        const isVisible = theSelected ? isSelected : showAll;
+        const isVisible = theSelected ? isSelected || isCompared : showAll;
         const visibility = isVisible ? 'visible' : 'none';
 
-        const lineOpacity = isSelected ? 1.0 : 0.9;
+        const lineOpacity = isSelected || isCompared ? 1.0 : 0.9;
         const lineWidth = LINE_WIDTH;
 
         const segments =
@@ -373,6 +379,7 @@ export function MapContainer({
         map,
         routesRef.current,
         selectedRouteRef.current,
+        compareRouteRef.current,
         showAllRoutesRef.current
       );
     });
@@ -411,22 +418,40 @@ export function MapContainer({
     if (!map) return;
 
     if (map.isStyleLoaded()) {
-      renderRouteLayers(map, routes, selectedRoute, tripResult ? false : showAllRoutes);
+      renderRouteLayers(
+        map,
+        routes,
+        selectedRoute,
+        compareRoute,
+        tripResult ? false : showAllRoutes
+      );
     } else {
       map.once('load', () =>
-        renderRouteLayers(map, routes, selectedRoute, tripResult ? false : showAllRoutes)
+        renderRouteLayers(
+          map,
+          routes,
+          selectedRoute,
+          compareRoute,
+          tripResult ? false : showAllRoutes
+        )
       );
     }
 
     if (selectedRoute && selectedRoute.coordinates.length > 0) {
       const bounds = new LngLatBounds();
-      const segs =
-        selectedRoute.displaySegments && selectedRoute.displaySegments.length > 0
-          ? selectedRoute.displaySegments
-          : [selectedRoute.coordinates];
-      segs.forEach((seg) =>
-        seg.forEach((coord) => bounds.extend(coord as [number, number]))
-      );
+      const extendRoute = (r: Route) => {
+        const segs =
+          r.displaySegments && r.displaySegments.length > 0
+            ? r.displaySegments
+            : [r.coordinates];
+        segs.forEach((seg) =>
+          seg.forEach((coord) => bounds.extend(coord as [number, number]))
+        );
+      };
+      extendRoute(selectedRoute);
+      if (compareRoute && compareRoute.coordinates.length > 0) {
+        extendRoute(compareRoute);
+      }
       const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
       map.fitBounds(bounds, {
         padding: isDesktop
@@ -436,7 +461,7 @@ export function MapContainer({
         maxZoom: 15.5,
       });
     }
-  }, [routes, selectedRoute, showAllRoutes, tripResult, renderRouteLayers]);
+  }, [routes, selectedRoute, compareRoute, showAllRoutes, tripResult, renderRouteLayers]);
 
   // Trip layers: ride highlight + dashed walk lines
   useEffect(() => {
@@ -553,6 +578,7 @@ export function MapContainer({
           map,
           routesRef.current,
           selectedRouteRef.current,
+          compareRouteRef.current,
           showAllRoutesRef.current
         );
       });
