@@ -31,11 +31,11 @@ import {
   Compass,
 } from 'lucide-react';
 
-// Local OpenFreeMap styles + official OpenFreeMap dark style
+// Local OpenFreeMap-derived styles (Light, Muted, and Apple Dark) in public/
 const STYLE_URLS: Record<'light' | 'muted' | 'dark', string> = {
   light: '/map-style.json',
   muted: '/map-style-muted.json',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
+  dark: '/map-style-dark.json',
 };
 
 const LINE_WIDTH = 5;
@@ -89,8 +89,9 @@ export function MapContainer({
   const inspectMarkerRef = useRef<maplibregl.Marker | null>(null);
 
   const [styleMode, setStyleMode] = useState<'light' | 'muted' | 'dark'>('light');
+  const [styleVersion, setStyleVersion] = useState(0);
   const [showAllRoutes, setShowAllRoutes] = useState(false);
-  const [showLandmarks, setShowLandmarks] = useState(true);
+  const [showLandmarks, setShowLandmarks] = useState(false);
   const [showTransferSpots, setShowTransferSpots] = useState(true);
   const [showLayersMenu, setShowLayersMenu] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -493,6 +494,7 @@ export function MapContainer({
 
     map.on('style.load', () => {
       styleReadyRef.current = true;
+      setStyleVersion((v) => v + 1);
     });
 
     const updateResetVisibility = () => {
@@ -587,7 +589,7 @@ export function MapContainer({
         maxZoom: 15.5,
       });
     }
-  }, [routes, selectedRoute, compareRoute, showAllRoutes, tripResult, renderRouteLayers]);
+  }, [routes, selectedRoute, compareRoute, showAllRoutes, tripResult, styleVersion, renderRouteLayers]);
 
   // Trip layers: ride highlight + dashed walk lines
   useEffect(() => {
@@ -598,7 +600,7 @@ export function MapContainer({
     } else {
       map.once('style.load', () => renderTripLayers(map, tripResult, originPin, destinationPin));
     }
-  }, [tripResult, originPin, destinationPin, renderTripLayers]);
+  }, [tripResult, originPin, destinationPin, styleVersion, renderTripLayers]);
 
   // Origin and destination pin markers (trip mode)
   useEffect(() => {
@@ -1046,7 +1048,7 @@ export function MapContainer({
 
         {/* Layers Popover Menu */}
         {showLayersMenu && (
-          <div className="w-60 p-3.5 rounded-card bg-white/95 backdrop-blur-md shadow-float border border-black/[0.08] text-xs space-y-3">
+          <div className="glass-panel w-60 p-3.5 rounded-card bg-white/95 backdrop-blur-md shadow-float border border-black/[0.08] text-xs space-y-3">
             <div className="font-semibold text-transit-text">Map Style</div>
             <div className="grid grid-cols-3 gap-1.5">
               {([
