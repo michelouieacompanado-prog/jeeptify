@@ -21,6 +21,8 @@ import {
   Square,
   Volume2,
   VolumeX,
+  QrCode,
+  ClipboardList,
 } from 'lucide-react';
 
 interface TripDetailProps {
@@ -28,6 +30,7 @@ interface TripDetailProps {
   originLabel: string | null;
   destinationLabel: string | null;
   lang?: Language;
+  onOpenQr?: (title: string) => void;
   onBack: () => void;
 }
 
@@ -46,6 +49,7 @@ export function TripDetail({
   originLabel,
   destinationLabel,
   lang = 'en',
+  onOpenQr,
   onBack,
 }: TripDetailProps) {
   const s = getStrings(lang);
@@ -55,7 +59,35 @@ export function TripDetail({
     trip.legs.length
   );
   const [copied, setCopied] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+
+  const handleCopyItinerary = async () => {
+    const header = `${originLabel ?? 'Origin'} -> ${
+      destinationLabel ?? 'Destination'
+    } (${trip.legs.map((l) => l.routeCode).join(' -> ')})`;
+    const steps: string[] = [];
+    trip.legs.forEach((leg, idx) => {
+      const fareText = leg.fare !== null ? `₱${leg.fare}` : 'N/A';
+      steps.push(
+        idx === 0
+          ? `1. Walk ${leg.walkBeforeMeters} m, board ${leg.routeCode} (${leg.routeName}) — ~${leg.rideKm.toFixed(1)} km (${fareText})`
+          : `${idx + 1}. Walk ${leg.walkBeforeMeters} m to transfer to ${leg.routeCode} (${leg.routeName}) — ~${leg.rideKm.toFixed(1)} km (${fareText})`
+      );
+    });
+    steps.push(`Walk ${trip.walkAfterLastMeters} m to destination.`);
+    const totalLine = `Estimated fare (${passengerLabel}): ${
+      trip.totalFare !== null ? `₱${trip.totalFare.toFixed(2)}` : 'N/A'
+    } | ${eta.label}`;
+    const text = [header, '', ...steps, '', totalLine, 'via Jeeptify Iligan'].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedText(true);
+      setTimeout(() => setCopiedText(false), 2000);
+    } catch {
+      // Ignore
+    }
+  };
 
   // Stop speech synthesis on unmount
   useEffect(() => {
@@ -226,27 +258,24 @@ export function TripDetail({
 
   return (
     <div className="px-1 py-2 space-y-4">
-      {/* Back button + Share */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Sticky Back button + Voice + QR + Share */}
+      <div className="sticky top-0 z-10 -mx-1 px-1 py-0.5 flex items-center justify-between gap-2 backdrop-blur-md rounded-control">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline min-h-[44px] pr-2"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline min-h-[40px] pr-2"
         >
           <ArrowLeft className="w-4 h-4" />
           {s.allTripOptions}
         </button>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-medium text-transit-secondary bg-black/[0.04] px-2.5 py-0.5 rounded-full">
-            {passengerLabel}
-          </span>
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={handleToggleSpeech}
-            className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-control transition-colors min-h-[32px] ${
+            className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1.5 rounded-control transition-colors min-h-[32px] ${
               isSpeaking
                 ? 'bg-accent text-white'
-                : 'text-transit-secondary hover:text-transit-text bg-black/[0.04] hover:bg-black/[0.07]'
+                : 'text-transit-secondary hover:text-transit-text bg-black/[0.05] hover:bg-black/[0.08]'
             }`}
             aria-label={isSpeaking ? 'Stop voice readout' : 'Read steps aloud'}
             title={isSpeaking ? 'Stop reading' : 'Listen to directions'}
@@ -257,10 +286,25 @@ export function TripDetail({
               <Volume2 className="w-3.5 h-3.5" />
             )}
           </button>
+          {onOpenQr && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenQr(
+                  `Trip: ${trip.legs.map((l) => l.routeCode).join(' → ')}`
+                )
+              }
+              className="inline-flex items-center justify-center w-8 h-8 rounded-control bg-black/[0.05] hover:bg-black/[0.08] text-transit-secondary hover:text-transit-text transition-colors"
+              aria-label="Show QR code for trip"
+              title="QR code"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors min-h-[32px]"
+            className="inline-flex items-center gap-1 text-xs font-medium text-transit-secondary hover:text-transit-text px-2 py-1.5 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors min-h-[32px]"
             aria-label="Share trip link"
           >
             {copied ? (
@@ -394,11 +438,30 @@ export function TripDetail({
         )}
       </div>
 
-      {/* Step-by-step directions */}
+      {/* Step-by-step directions + Copy Itinerary */}
       <div className="space-y-2.5">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-transit-secondary">
-          {s.stepByStep}
-        </h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-transit-secondary">
+            {s.stepByStep}
+          </h3>
+          <button
+            type="button"
+            onClick={handleCopyItinerary}
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+          >
+            {copiedText ? (
+              <>
+                <Check className="w-3 h-3 text-emerald-600" />
+                <span>Copied text</span>
+              </>
+            ) : (
+              <>
+                <ClipboardList className="w-3 h-3" />
+                <span>Copy for Messenger</span>
+              </>
+            )}
+          </button>
+        </div>
 
         <ol className="space-y-2.5 text-xs">
           {trip.legs.map((leg, idx) => {

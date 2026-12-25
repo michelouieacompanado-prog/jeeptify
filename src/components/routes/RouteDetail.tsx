@@ -15,6 +15,7 @@ import {
   GitCompareArrows,
   X,
   Flag,
+  QrCode,
 } from 'lucide-react';
 
 interface RouteDetailProps {
@@ -25,6 +26,7 @@ interface RouteDetailProps {
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   onReportIssue?: () => void;
+  onOpenQr?: (title: string) => void;
   onBack: () => void;
 }
 
@@ -40,6 +42,7 @@ export function RouteDetail({
   isFavorite = false,
   onToggleFavorite,
   onReportIssue,
+  onOpenQr,
   onBack,
 }: RouteDetailProps) {
   const fareEntry = getRouteFareEntry(route.code);
@@ -86,12 +89,12 @@ export function RouteDetail({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Top Navigation */}
-      <div className="flex items-center justify-between">
+      {/* Sticky Top Navigation */}
+      <div className="sticky top-0 z-10 -mx-1 px-1 py-0.5 flex items-center justify-between backdrop-blur-md rounded-control">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline min-h-[44px] pr-3 -ml-1"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline min-h-[40px] pr-3 -ml-1"
           aria-label="Back to all routes"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -103,7 +106,7 @@ export function RouteDetail({
             <button
               type="button"
               onClick={onToggleFavorite}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors text-transit-secondary hover:text-amber-500"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors text-transit-secondary hover:text-amber-500"
               aria-label={
                 isFavorite
                   ? `Remove ${route.code} from favorites`
@@ -118,10 +121,21 @@ export function RouteDetail({
               />
             </button>
           )}
+          {onOpenQr && (
+            <button
+              type="button"
+              onClick={() => onOpenQr(`(${route.code}) ${route.name}`)}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors text-transit-secondary hover:text-transit-text"
+              aria-label="Show QR code for route"
+              title="QR code"
+            >
+              <QrCode className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors min-h-[36px]"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors min-h-[36px]"
             aria-label="Share route link"
           >
             {copied ? (
@@ -139,8 +153,11 @@ export function RouteDetail({
         </div>
       </div>
 
-      {/* Route Identity Header */}
-      <div className="flex items-start gap-3">
+      {/* Route Identity Header with subtle route-color tint */}
+      <div
+        className="flex items-start gap-3 p-3 rounded-[14px] border border-black/[0.06]"
+        style={{ backgroundColor: `${route.color}12` }}
+      >
         <Badge
           code={route.code}
           color={route.color}
