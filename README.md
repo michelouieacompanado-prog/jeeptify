@@ -21,7 +21,7 @@
 
 **Jeeptify** helps commuters in Iligan City browse jeepney routes on an interactive vector map, check flat fare estimates across passenger categories, and plan direct or multi-transfer trips (up to 2 transfers) between any two locations.
 
-All routing, transfer detection, and fare lookups run client-side directly against static GeoJSON and JSON files—requiring **no database** and **no paid API keys**.
+All routing, transfer detection, and fare lookups run client-side directly against static GeoJSON and JSON files, requiring **no database** and **no paid API keys**.
 
 ---
 
