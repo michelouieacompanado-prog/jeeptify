@@ -73,6 +73,7 @@ export function MapContainer({
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const styleReadyRef = useRef(false);
   const originPinMarkerRef = useRef<maplibregl.Marker | null>(null);
   const destPinMarkerRef = useRef<maplibregl.Marker | null>(null);
   const tripMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -119,7 +120,7 @@ export function MapContainer({
       theCompare: Route | null,
       showAll: boolean
     ) => {
-      if (!map.isStyleLoaded()) return;
+      if (!styleReadyRef.current) return;
 
       theRoutes.forEach((route) => {
         const sourceId = `route-src-${route.code}`;
@@ -257,25 +258,30 @@ export function MapContainer({
         const selSourceId = `route-src-${theSelected.code}`;
         const selColor = theSelected.color || getRouteColor(theSelected.code);
         if (map.getSource(selSourceId)) {
-          map.addLayer({
-            id: ARROWS_ID,
-            type: 'symbol',
-            source: selSourceId,
-            layout: {
-              'symbol-placement': 'line',
-              'symbol-spacing': 110,
-              'text-field': '›',
-              'text-size': 17,
-              'text-keep-upright': false,
-              'text-allow-overlap': true,
-              'text-ignore-placement': true,
-            },
-            paint: {
-              'text-color': '#ffffff',
-              'text-halo-color': selColor,
-              'text-halo-width': 1.2,
-            },
-          });
+          try {
+            map.addLayer({
+              id: ARROWS_ID,
+              type: 'symbol',
+              source: selSourceId,
+              layout: {
+                'symbol-placement': 'line',
+                'symbol-spacing': 110,
+                'text-font': ['Noto Sans Regular'],
+                'text-field': '>',
+                'text-size': 14,
+                'text-keep-upright': false,
+                'text-allow-overlap': true,
+                'text-ignore-placement': true,
+              },
+              paint: {
+                'text-color': '#ffffff',
+                'text-halo-color': selColor,
+                'text-halo-width': 1.2,
+              },
+            });
+          } catch {
+            // Never let arrow symbol layer interfere with route lines
+          }
         }
       }
     },
@@ -290,7 +296,7 @@ export function MapContainer({
       origin: LngLat | null | undefined,
       destination: LngLat | null | undefined
     ) => {
-      if (!map.isStyleLoaded()) return;
+      if (!styleReadyRef.current) return;
 
       const WALK_SRC = 'trip-walk-src';
       const WALK_LINE = 'trip-walk-line';
@@ -467,6 +473,7 @@ export function MapContainer({
     );
 
     map.on('load', () => {
+      styleReadyRef.current = true;
       renderRouteLayers(
         map,
         routesRef.current,
@@ -474,6 +481,10 @@ export function MapContainer({
         compareRouteRef.current,
         showAllRoutesRef.current
       );
+    });
+
+    map.on('style.load', () => {
+      styleReadyRef.current = true;
     });
 
     map.on('error', (e) => {
@@ -502,6 +513,7 @@ export function MapContainer({
     mapRef.current = map;
 
     return () => {
+      styleReadyRef.current = false;
       map.remove();
       mapRef.current = null;
     };
@@ -511,7 +523,7 @@ export function MapContainer({
     const map = mapRef.current;
     if (!map) return;
 
-    if (map.isStyleLoaded()) {
+    if (styleReadyRef.current) {
       renderRouteLayers(
         map,
         routes,
@@ -520,7 +532,7 @@ export function MapContainer({
         tripResult ? false : showAllRoutes
       );
     } else {
-      map.once('load', () =>
+      map.once('style.load', () =>
         renderRouteLayers(
           map,
           routes,
@@ -561,10 +573,10 @@ export function MapContainer({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (map.isStyleLoaded()) {
+    if (styleReadyRef.current) {
       renderTripLayers(map, tripResult, originPin, destinationPin);
     } else {
-      map.once('load', () => renderTripLayers(map, tripResult, originPin, destinationPin));
+      map.once('style.load', () => renderTripLayers(map, tripResult, originPin, destinationPin));
     }
   }, [tripResult, originPin, destinationPin, renderTripLayers]);
 
@@ -778,8 +790,10 @@ export function MapContainer({
       const map = mapRef.current;
       if (!map || nextMode === styleMode) return;
       setStyleMode(nextMode);
+      styleReadyRef.current = false;
       map.setStyle(STYLE_URLS[nextMode]);
       map.once('style.load', () => {
+        styleReadyRef.current = true;
         renderRouteLayers(
           map,
           routesRef.current,
