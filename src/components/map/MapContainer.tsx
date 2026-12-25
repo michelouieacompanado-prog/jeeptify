@@ -814,7 +814,9 @@ export function MapContainer({
       setStyleMode(nextMode);
       onStyleModeChange?.(nextMode);
       styleReadyRef.current = false;
-      map.setStyle(STYLE_URLS[nextMode]);
+      // diff: false ensures MapLibre always fires 'style.load' instead of silently
+      // diffing away dynamic route layers when two styles share the same tile source.
+      map.setStyle(STYLE_URLS[nextMode], { diff: false });
       map.once('style.load', () => {
         styleReadyRef.current = true;
         renderRouteLayers(
