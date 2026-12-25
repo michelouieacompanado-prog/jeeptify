@@ -5,6 +5,8 @@ import maplibregl, { Map as MapLibreMap, LngLatBounds } from 'maplibre-gl';
 import { Route, LngLat } from '@/lib/types';
 import { APP_CONFIG, getRouteColor } from '@/lib/config';
 import type { TripResult } from '@/lib/find-rides';
+import { precomputeTransferGraph, TRANSFER_WALK_M } from '@/lib/find-rides';
+import { haversineDistanceMeters } from '@/lib/geo';
 import { ILIGAN_LANDMARKS } from '@/lib/landmarks';
 import { findNearbyRoutes, NEARBY_RADIUS_M, NearbyRouteMatch } from '@/lib/nearby';
 import { Badge } from '@/components/ui/Badge';
@@ -63,17 +65,23 @@ export function MapContainer({
   const destPinMarkerRef = useRef<maplibregl.Marker | null>(null);
   const tripMarkersRef = useRef<maplibregl.Marker[]>([]);
   const landmarkMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const transferMarkersRef = useRef<maplibregl.Marker[]>([]);
   const inspectMarkerRef = useRef<maplibregl.Marker | null>(null);
 
   const [styleMode, setStyleMode] = useState<'light' | 'muted' | 'dark'>('light');
   const [showAllRoutes, setShowAllRoutes] = useState(false);
   const [showLandmarks, setShowLandmarks] = useState(true);
+  const [showTransferSpots, setShowTransferSpots] = useState(true);
   const [showLayersMenu, setShowLayersMenu] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [showFareNotice, setShowFareNotice] = useState(false);
   const [inspectMatches, setInspectMatches] = useState<NearbyRouteMatch[] | null>(null);
   const [inspectCoord, setInspectCoord] = useState<LngLat | null>(null);
+  const [activeTransferSpot, setActiveTransferSpot] = useState<{
+    coord: LngLat;
+    connections: Array<{ route: Route; walkMeters: number }>;
+  } | null>(null);
 
   const routesRef = useRef(routes);
   const selectedRouteRef = useRef(selectedRoute);
@@ -180,12 +188,51 @@ export function MapContainer({
           map.setLayoutProperty(lineId, 'visibility', visibility);
           map.setPaintProperty(lineId, 'line-opacity', lineOpacity);
           map.setPaintProperty(lineId, 'line-width', lineWidth);
+          if (isCompared) {
+            map.moveLayer(casingId);
+            map.moveLayer(lineId);
+          }
           if (isSelected) {
             map.moveLayer(casingId);
             map.moveLayer(lineId);
           }
         }
       });
+
+      // Compare Mode dashed overlap stripe: keeps both routes solid on their own roads
+      // while showing clean alternating two-color stripes wherever they share a road.
+      const COMPARE_DASH_ID = 'compare-overlap-dash';
+      if (map.getLayer(COMPARE_DASH_ID)) {
+        map.removeLayer(COMPARE_DASH_ID);
+      }
+      if (theSelected && theCompare && theCompare.code !== theSelected.code) {
+        const compareSourceId = `route-src-${theCompare.code}`;
+        const compareColor = theCompare.color || getRouteColor(theCompare.code);
+        if (map.getSource(compareSourceId)) {
+          // Ensure selected route sits above solid compare route, then dash compare on top
+          const selCasing = `route-casing-${theSelected.code}`;
+          const selLine = `route-line-${theSelected.code}`;
+          if (map.getLayer(selCasing)) map.moveLayer(selCasing);
+          if (map.getLayer(selLine)) map.moveLayer(selLine);
+
+          map.addLayer({
+            id: COMPARE_DASH_ID,
+            type: 'line',
+            source: compareSourceId,
+            layout: {
+              'line-cap': 'butt',
+              'line-join': 'round',
+              visibility: 'visible',
+            },
+            paint: {
+              'line-color': compareColor,
+              'line-width': LINE_WIDTH,
+              'line-dasharray': [2.2, 2.2],
+              'line-opacity': 1,
+            },
+          });
+        }
+      }
     },
     []
   );
@@ -400,6 +447,7 @@ export function MapContainer({
       }
 
       // Otherwise open "What passes here?" transfer explorer
+      setActiveTransferSpot(null);
       const nearby = findNearbyRoutes(clicked, routesRef.current, NEARBY_RADIUS_M);
       setInspectCoord(clicked);
       setInspectMatches(nearby);
@@ -548,6 +596,84 @@ export function MapContainer({
       );
     }
   }, [showLandmarks, styleMode]);
+
+  // "Where Can I Transfer?" markers along the selected route
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    transferMarkersRef.current.forEach((m) => m.remove());
+    transferMarkersRef.current = [];
+    setActiveTransferSpot(null);
+
+    if (!selectedRoute || !showTransferSpots || tripResult) return;
+
+    const graph = precomputeTransferGraph(routes, TRANSFER_WALK_M);
+    const edges = graph.adjacency.get(selectedRoute.code) ?? [];
+    if (edges.length === 0) return;
+
+    const routeByCode = new Map<string, Route>();
+    for (const r of routes) routeByCode.set(r.code, r);
+
+    // Cluster nearby transfer nodes within 120 m so shared corridors stay clean
+    interface Cluster {
+      coord: LngLat;
+      connections: Map<string, { route: Route; walkMeters: number }>;
+    }
+    const clusters: Cluster[] = [];
+
+    for (const edge of edges) {
+      const targetRoute = routeByCode.get(edge.toRoute);
+      if (!targetRoute || targetRoute.code === selectedRoute.code) continue;
+
+      let cluster = clusters.find(
+        (c) => haversineDistanceMeters(c.coord, edge.fromPoint) <= 120
+      );
+      if (!cluster) {
+        cluster = { coord: edge.fromPoint, connections: new Map() };
+        clusters.push(cluster);
+      }
+      const existing = cluster.connections.get(targetRoute.code);
+      if (!existing || edge.walkMeters < existing.walkMeters) {
+        cluster.connections.set(targetRoute.code, {
+          route: targetRoute,
+          walkMeters: edge.walkMeters,
+        });
+      }
+    }
+
+    for (const cluster of clusters) {
+      const connList = Array.from(cluster.connections.values()).sort(
+        (a, b) => a.walkMeters - b.walkMeters
+      );
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.title = `Transfer to ${connList.map((c) => c.route.code).join(', ')}`;
+      el.setAttribute(
+        'aria-label',
+        `Transfer spot to ${connList.map((c) => c.route.code).join(', ')}`
+      );
+      el.className =
+        'w-5 h-5 rounded-full bg-white border-2 border-[#007AFF] shadow-[0_2px_8px_rgba(0,122,255,0.4)] flex items-center justify-center text-[9px] font-bold text-[#007AFF] hover:scale-110 transition-transform cursor-pointer';
+      el.textContent = connList.length > 1 ? String(connList.length) : '⇄';
+
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        setInspectMatches(null);
+        setInspectCoord(null);
+        setActiveTransferSpot({
+          coord: cluster.coord,
+          connections: connList,
+        });
+      });
+
+      transferMarkersRef.current.push(
+        new maplibregl.Marker({ element: el })
+          .setLngLat(cluster.coord)
+          .addTo(map)
+      );
+    }
+  }, [selectedRoute, routes, showTransferSpots, tripResult]);
 
   // "What passes here?" marker pin
   useEffect(() => {
@@ -788,6 +914,18 @@ export function MapContainer({
 
             <label className="flex items-center justify-between gap-2 cursor-pointer">
               <span className="font-medium text-transit-text">
+                Show transfer spots
+              </span>
+              <input
+                type="checkbox"
+                checked={showTransferSpots}
+                onChange={(e) => setShowTransferSpots(e.target.checked)}
+                className="w-4 h-4 accent-[#007AFF] rounded cursor-pointer"
+              />
+            </label>
+
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="font-medium text-transit-text">
                 Show all routes
               </span>
               <input
@@ -806,6 +944,63 @@ export function MapContainer({
           </div>
         )}
       </div>
+
+      {/* "Where Can I Transfer?" Popover Card */}
+      {activeTransferSpot && selectedRoute && !awaitingPin && (
+        <div
+          className={`fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-black/[0.12] ring-1 ring-inset ring-white/75 shadow-[0_12px_32px_rgba(0,0,0,0.16)] p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+            isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-transit-text text-sm leading-tight">
+                Transfer from {selectedRoute.code}
+              </h3>
+              <p className="text-[11px] text-transit-secondary font-mono tabular-nums">
+                {activeTransferSpot.coord[1].toFixed(4)},{' '}
+                {activeTransferSpot.coord[0].toFixed(4)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTransferSpot(null)}
+              aria-label="Close transfer spot card"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-transit-secondary hover:bg-black/[0.06]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="rounded-[12px] bg-white/85 border border-black/[0.07] divide-y divide-black/[0.06] max-h-44 overflow-y-auto apple-scrollbar">
+            {activeTransferSpot.connections.map((conn) => (
+              <button
+                key={conn.route.code}
+                type="button"
+                onClick={() => {
+                  onSelectRoute(conn.route);
+                  setActiveTransferSpot(null);
+                }}
+                className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-black/[0.03] text-left transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Badge
+                    code={conn.route.code}
+                    color={conn.route.color}
+                    size="sm"
+                  />
+                  <span className="font-medium text-transit-text truncate">
+                    {conn.route.name}
+                  </span>
+                </div>
+                <span className="text-[11px] text-accent font-mono tabular-nums shrink-0">
+                  ~{conn.walkMeters} m walk
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Tap-on-Map "What Passes Here?" Transfer Explorer Card */}
       {inspectMatches !== null && inspectCoord && !awaitingPin && (
