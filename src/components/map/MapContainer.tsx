@@ -7,9 +7,14 @@ import { APP_CONFIG, getRouteColor } from '@/lib/config';
 import type { TripResult } from '@/lib/find-rides';
 import { precomputeTransferGraph, TRANSFER_WALK_M } from '@/lib/find-rides';
 import { haversineDistanceMeters } from '@/lib/geo';
-import { ILIGAN_LANDMARKS } from '@/lib/landmarks';
+import {
+  ILIGAN_LANDMARKS,
+  LandmarkCategory,
+  LocalLandmark,
+} from '@/lib/landmarks';
 import { findNearbyRoutes, NEARBY_RADIUS_M, NearbyRouteMatch } from '@/lib/nearby';
 import { Badge } from '@/components/ui/Badge';
+import { WeatherChip } from './WeatherChip';
 import {
   Navigation,
   Layers,
@@ -18,6 +23,11 @@ import {
   Plus,
   Minus,
   X,
+  ShoppingBag,
+  GraduationCap,
+  HeartPulse,
+  Landmark,
+  CornerUpRight,
 } from 'lucide-react';
 
 // Local OpenFreeMap styles + official OpenFreeMap dark style
@@ -44,6 +54,7 @@ interface MapContainerProps {
   originPin?: LngLat | null;
   destinationPin?: LngLat | null;
   isPanelCollapsed?: boolean;
+  onRouteToLandmark?: (landmark: LocalLandmark) => void;
 }
 
 export function MapContainer({
@@ -58,6 +69,7 @@ export function MapContainer({
   originPin,
   destinationPin,
   isPanelCollapsed = false,
+  onRouteToLandmark,
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -82,6 +94,8 @@ export function MapContainer({
     coord: LngLat;
     connections: Array<{ route: Route; walkMeters: number }>;
   } | null>(null);
+  const [activeCategory, setActiveCategory] = useState<LandmarkCategory | null>(null);
+  const [selectedLandmark, setSelectedLandmark] = useState<LocalLandmark | null>(null);
 
   const routesRef = useRef(routes);
   const selectedRouteRef = useRef(selectedRoute);
@@ -229,6 +243,37 @@ export function MapContainer({
               'line-width': LINE_WIDTH,
               'line-dasharray': [2.2, 2.2],
               'line-opacity': 1,
+            },
+          });
+        }
+      }
+
+      // Subtle directional chevrons along the selected route line
+      const ARROWS_ID = 'selected-route-arrows';
+      if (map.getLayer(ARROWS_ID)) {
+        map.removeLayer(ARROWS_ID);
+      }
+      if (theSelected && !theCompare) {
+        const selSourceId = `route-src-${theSelected.code}`;
+        const selColor = theSelected.color || getRouteColor(theSelected.code);
+        if (map.getSource(selSourceId)) {
+          map.addLayer({
+            id: ARROWS_ID,
+            type: 'symbol',
+            source: selSourceId,
+            layout: {
+              'symbol-placement': 'line',
+              'symbol-spacing': 110,
+              'text-field': '›',
+              'text-size': 17,
+              'text-keep-upright': false,
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+            },
+            paint: {
+              'text-color': '#ffffff',
+              'text-halo-color': selColor,
+              'text-halo-width': 1.2,
             },
           });
         }
@@ -448,6 +493,7 @@ export function MapContainer({
 
       // Otherwise open "What passes here?" transfer explorer
       setActiveTransferSpot(null);
+      setSelectedLandmark(null);
       const nearby = findNearbyRoutes(clicked, routesRef.current, NEARBY_RADIUS_M);
       setInspectCoord(clicked);
       setInspectMatches(nearby);
@@ -559,7 +605,7 @@ export function MapContainer({
     }
   }, [destinationPin]);
 
-  // Toggleable Iligan landmark pins
+  // Toggleable & clickable Iligan landmark pins (filtered by category when selected)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -567,27 +613,48 @@ export function MapContainer({
     landmarkMarkersRef.current.forEach((m) => m.remove());
     landmarkMarkersRef.current = [];
 
-    if (!showLandmarks) return;
+    if (!showLandmarks && !activeCategory) return;
+
+    const visibleLandmarks = activeCategory
+      ? ILIGAN_LANDMARKS.filter((lm) => lm.category === activeCategory)
+      : ILIGAN_LANDMARKS;
+
+    const categoryDotClass: Record<LandmarkCategory, string> = {
+      mall: 'bg-orange-500',
+      school: 'bg-sky-600',
+      hospital: 'bg-rose-500',
+      civic: 'bg-indigo-500',
+    };
 
     const isDark = styleMode === 'dark';
-    for (const lm of ILIGAN_LANDMARKS) {
-      const el = document.createElement('div');
-      el.className = 'flex items-center gap-1 pointer-events-none select-none';
+    for (const lm of visibleLandmarks) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className =
+        'flex items-center gap-1 cursor-pointer select-none group focus:outline-none';
+      el.setAttribute('aria-label', `${lm.name} (${lm.area})`);
 
       const dot = document.createElement('span');
-      dot.className =
-        'w-2.5 h-2.5 rounded-full bg-indigo-500 border-[1.5px] border-white shadow-sm shrink-0';
+      dot.className = `w-2.5 h-2.5 rounded-full ${categoryDotClass[lm.category]} border-[1.5px] border-white shadow-sm shrink-0 group-hover:scale-125 transition-transform`;
 
       const label = document.createElement('span');
-      label.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap shadow-sm border ${
+      label.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap shadow-sm border transition-colors ${
         isDark
-          ? 'bg-zinc-900/85 text-zinc-100 border-white/15'
-          : 'bg-white/88 text-zinc-800 border-black/[0.08]'
+          ? 'bg-zinc-900/88 text-zinc-100 border-white/15 group-hover:bg-zinc-800'
+          : 'bg-white/90 text-zinc-800 border-black/[0.08] group-hover:bg-white'
       }`;
       label.textContent = lm.name.replace(' (Tibanga Campus)', '');
 
       el.appendChild(dot);
       el.appendChild(label);
+
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        setInspectMatches(null);
+        setInspectCoord(null);
+        setActiveTransferSpot(null);
+        setSelectedLandmark(lm);
+      });
 
       landmarkMarkersRef.current.push(
         new maplibregl.Marker({ element: el, anchor: 'left' })
@@ -595,7 +662,20 @@ export function MapContainer({
           .addTo(map)
       );
     }
-  }, [showLandmarks, styleMode]);
+
+    if (activeCategory && visibleLandmarks.length > 0) {
+      const bounds = new LngLatBounds();
+      visibleLandmarks.forEach((lm) => bounds.extend(lm.coordinates));
+      const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+      map.fitBounds(bounds, {
+        padding: isDesktop
+          ? { top: 110, bottom: 100, left: 430, right: 100 }
+          : { top: 110, bottom: 320, left: 60, right: 60 },
+        duration: 600,
+        maxZoom: 15,
+      });
+    }
+  }, [showLandmarks, activeCategory, styleMode]);
 
   // "Where Can I Transfer?" markers along the selected route
   useEffect(() => {
@@ -778,21 +858,53 @@ export function MapContainer({
         </div>
       )}
 
-      {/* Top-left: "Fares are estimates" chip */}
+      {/* Top-left: "Fares are estimates", Live Iligan Weather, and Quick Landmark Category Pills */}
       <div
-        className={`absolute top-4 left-4 z-10 flex flex-col items-start gap-2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`absolute top-4 left-4 z-10 flex flex-col items-start gap-2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] max-w-[calc(100vw-80px)] ${
           isPanelCollapsed ? 'md:left-[112px]' : 'md:left-[408px]'
         }`}
       >
-        <button
-          onClick={() => setShowFareNotice((v) => !v)}
-          aria-expanded={showFareNotice}
-          aria-label="Fare disclaimer"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_6px_20px_rgba(0,0,0,0.1)] border border-black/[0.12] ring-1 ring-inset ring-white/75 text-xs font-medium text-transit-text hover:bg-white/90 transition-colors active:scale-95"
-        >
-          <Info className="w-3.5 h-3.5 text-transit-secondary" aria-hidden />
-          Fares are estimates
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setShowFareNotice((v) => !v)}
+            aria-expanded={showFareNotice}
+            aria-label="Fare disclaimer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_6px_20px_rgba(0,0,0,0.1)] border border-black/[0.12] ring-1 ring-inset ring-white/75 text-xs font-medium text-transit-text hover:bg-white/90 transition-colors active:scale-95"
+          >
+            <Info className="w-3.5 h-3.5 text-transit-secondary" aria-hidden />
+            Fares are estimates
+          </button>
+
+          <WeatherChip />
+        </div>
+
+        {/* Quick Landmark Category Filter Pills (DavaoGo-inspired, Apple glass styled) */}
+        <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
+          {([
+            { cat: 'mall', label: 'Malls', Icon: ShoppingBag, activeBg: 'bg-orange-500 text-white border-orange-500' },
+            { cat: 'school', label: 'Schools', Icon: GraduationCap, activeBg: 'bg-sky-600 text-white border-sky-600' },
+            { cat: 'hospital', label: 'Hospitals', Icon: HeartPulse, activeBg: 'bg-rose-500 text-white border-rose-500' },
+            { cat: 'civic', label: 'Civic', Icon: Landmark, activeBg: 'bg-indigo-500 text-white border-indigo-500' },
+          ] as const).map(({ cat, label, Icon, activeBg }) => {
+            const isActive = activeCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setActiveCategory(isActive ? null : cat)}
+                aria-pressed={isActive}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-2xl backdrop-saturate-[180%] border shadow-[0_4px_14px_rgba(0,0,0,0.08)] transition-all active:scale-95 ${
+                  isActive
+                    ? activeBg
+                    : 'bg-white/72 text-transit-text border-black/[0.1] ring-1 ring-inset ring-white/75 hover:bg-white/92'
+                }`}
+              >
+                <Icon className="w-3 h-3" aria-hidden />
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
         {showFareNotice && (
           <div className="max-w-xs p-3.5 rounded-card bg-white/95 backdrop-blur-md shadow-float border border-black/[0.08] text-xs space-y-2">
@@ -944,6 +1056,94 @@ export function MapContainer({
           </div>
         )}
       </div>
+
+      {/* Clicked Landmark Quick-Route Card */}
+      {selectedLandmark && !awaitingPin && (() => {
+        const nearbyToLandmark = findNearbyRoutes(
+          selectedLandmark.coordinates,
+          routes,
+          NEARBY_RADIUS_M
+        );
+        return (
+          <div
+            className={`fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-black/[0.12] ring-1 ring-inset ring-white/75 shadow-[0_12px_32px_rgba(0,0,0,0.16)] p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+              isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-semibold text-transit-text text-sm leading-tight">
+                  {selectedLandmark.name}
+                </h3>
+                <p className="text-[11px] text-transit-secondary">
+                  {selectedLandmark.area}, Iligan City
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedLandmark(null)}
+                aria-label="Close landmark card"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-transit-secondary hover:bg-black/[0.06] -mt-1 -mr-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {onRouteToLandmark && (
+              <button
+                type="button"
+                onClick={() => {
+                  onRouteToLandmark(selectedLandmark);
+                  setSelectedLandmark(null);
+                }}
+                className="w-full min-h-[38px] rounded-[10px] bg-accent text-white font-semibold flex items-center justify-center gap-1.5 hover:bg-accent-hover transition-colors shadow-subtle"
+              >
+                <CornerUpRight className="w-3.5 h-3.5" />
+                Set as destination
+              </button>
+            )}
+
+            {nearbyToLandmark.length > 0 ? (
+              <div className="space-y-1">
+                <span className="text-[11px] font-medium text-transit-secondary">
+                  Jeepneys passing nearby ({nearbyToLandmark.length})
+                </span>
+                <div className="rounded-[12px] bg-white/85 border border-black/[0.07] divide-y divide-black/[0.06] max-h-36 overflow-y-auto apple-scrollbar">
+                  {nearbyToLandmark.map((m) => (
+                    <button
+                      key={m.route.code}
+                      type="button"
+                      onClick={() => {
+                        onSelectRoute(m.route);
+                        setSelectedLandmark(null);
+                      }}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-black/[0.03] text-left transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Badge
+                          code={m.route.code}
+                          color={m.route.color}
+                          size="sm"
+                        />
+                        <span className="font-medium text-transit-text truncate">
+                          {m.route.name}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-accent font-mono tabular-nums shrink-0">
+                        {m.distanceMeters} m
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-transit-secondary">
+                No mapped jeepney route passes within {NEARBY_RADIUS_M} m yet.
+              </p>
+            )}
+          </div>
+        );
+      })()}
 
       {/* "Where Can I Transfer?" Popover Card */}
       {activeTransferSpot && selectedRoute && !awaitingPin && (

@@ -11,6 +11,7 @@ import { ReportIssueModal } from '@/components/about/ReportIssueModal';
 import { FareTableModal } from '@/components/routes/FareTableModal';
 import { CommuteStatsModal } from '@/components/search/CommuteStatsModal';
 import { getStrings, Language, loadLanguage, saveLanguage } from '@/lib/i18n';
+import { LocalLandmark } from '@/lib/landmarks';
 import { TripSearch } from '@/components/search/TripSearch';
 import { SearchResults } from '@/components/search/SearchResults';
 import { TripDetail } from '@/components/search/TripDetail';
@@ -369,6 +370,18 @@ export function AppShell({
     setViewingTripDetail(true);
   }, []);
 
+  const handleRouteToLandmark = useCallback((landmark: LocalLandmark) => {
+    setActiveTab('trip');
+    setSelectedRoute(null);
+    setCompareRoute(null);
+    setDestinationPin(landmark.coordinates);
+    setDestinationLabel(landmark.name);
+    setTripSearched(false);
+    setViewingTripDetail(false);
+    setIsPanelCollapsed(false);
+    setSnap('half');
+  }, []);
+
   // ── Render ────────────────────────────────────────────────────────────
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-canvas">
@@ -385,6 +398,7 @@ export function AppShell({
         originPin={activeTab === 'trip' ? originPin : null}
         destinationPin={activeTab === 'trip' ? destinationPin : null}
         isPanelCollapsed={isPanelCollapsed}
+        onRouteToLandmark={handleRouteToLandmark}
       />
 
       {/* Floating Left Panel (Desktop) / Draggable Bottom Sheet (Mobile) */}
