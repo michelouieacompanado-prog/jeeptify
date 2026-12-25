@@ -14,7 +14,7 @@ import {
 } from '@/lib/landmarks';
 import { findNearbyRoutes, NEARBY_RADIUS_M, NearbyRouteMatch } from '@/lib/nearby';
 import { Badge } from '@/components/ui/Badge';
-import { WeatherChip } from './WeatherChip';
+import { WeatherChip, WeatherInfo } from './WeatherChip';
 import {
   Navigation,
   Layers,
@@ -28,6 +28,7 @@ import {
   HeartPulse,
   Landmark,
   CornerUpRight,
+  Compass,
 } from 'lucide-react';
 
 // Local OpenFreeMap styles + official OpenFreeMap dark style
@@ -54,7 +55,10 @@ interface MapContainerProps {
   originPin?: LngLat | null;
   destinationPin?: LngLat | null;
   isPanelCollapsed?: boolean;
+  hideTopChipsOnMobile?: boolean;
   onRouteToLandmark?: (landmark: LocalLandmark) => void;
+  onStyleModeChange?: (mode: 'light' | 'muted' | 'dark') => void;
+  onWeatherChange?: (info: WeatherInfo) => void;
 }
 
 export function MapContainer({
@@ -69,7 +73,10 @@ export function MapContainer({
   originPin,
   destinationPin,
   isPanelCollapsed = false,
+  hideTopChipsOnMobile = false,
   onRouteToLandmark,
+  onStyleModeChange,
+  onWeatherChange,
 }: MapContainerProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -97,6 +104,7 @@ export function MapContainer({
   } | null>(null);
   const [activeCategory, setActiveCategory] = useState<LandmarkCategory | null>(null);
   const [selectedLandmark, setSelectedLandmark] = useState<LocalLandmark | null>(null);
+  const [showResetView, setShowResetView] = useState(false);
 
   const routesRef = useRef(routes);
   const selectedRouteRef = useRef(selectedRoute);
@@ -487,6 +495,18 @@ export function MapContainer({
       styleReadyRef.current = true;
     });
 
+    const updateResetVisibility = () => {
+      const center = map.getCenter();
+      const distFromIligan = haversineDistanceMeters(
+        [center.lng, center.lat],
+        APP_CONFIG.defaultCenter
+      );
+      const isRotated = Math.abs(map.getBearing()) > 2;
+      setShowResetView(isRotated || distFromIligan > 2500);
+    };
+    map.on('moveend', updateResetVisibility);
+    map.on('rotate', updateResetVisibility);
+
     map.on('error', (e) => {
       console.error('MapLibre error:', e.error || e);
     });
@@ -790,6 +810,7 @@ export function MapContainer({
       const map = mapRef.current;
       if (!map || nextMode === styleMode) return;
       setStyleMode(nextMode);
+      onStyleModeChange?.(nextMode);
       styleReadyRef.current = false;
       map.setStyle(STYLE_URLS[nextMode]);
       map.once('style.load', () => {
@@ -803,8 +824,18 @@ export function MapContainer({
         );
       });
     },
-    [styleMode, renderRouteLayers]
+    [styleMode, onStyleModeChange, renderRouteLayers]
   );
+
+  const handleResetView = useCallback(() => {
+    mapRef.current?.flyTo({
+      center: APP_CONFIG.defaultCenter,
+      zoom: APP_CONFIG.defaultZoom,
+      bearing: 0,
+      pitch: 0,
+      duration: 650,
+    });
+  }, []);
 
   const handleZoomIn = useCallback(() => {
     mapRef.current?.zoomIn({ duration: 250 });
@@ -876,20 +907,20 @@ export function MapContainer({
       <div
         className={`absolute top-4 left-4 z-10 flex flex-col items-start gap-2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] max-w-[calc(100vw-80px)] ${
           isPanelCollapsed ? 'md:left-[112px]' : 'md:left-[408px]'
-        }`}
+        } ${hideTopChipsOnMobile ? 'hidden md:flex' : ''}`}
       >
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => setShowFareNotice((v) => !v)}
             aria-expanded={showFareNotice}
             aria-label="Fare disclaimer"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_6px_20px_rgba(0,0,0,0.1)] border border-black/[0.12] ring-1 ring-inset ring-white/75 text-xs font-medium text-transit-text hover:bg-white/90 transition-colors active:scale-95"
+            className="glass-panel flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_6px_20px_rgba(0,0,0,0.1)] border border-black/[0.12] ring-1 ring-inset ring-white/75 text-xs font-medium text-transit-text hover:bg-white/90 transition-colors active:scale-95"
           >
             <Info className="w-3.5 h-3.5 text-transit-secondary" aria-hidden />
             Fares are estimates
           </button>
 
-          <WeatherChip />
+          <WeatherChip onWeatherChange={onWeatherChange} />
         </div>
 
         {/* Quick Landmark Category Filter Pills (DavaoGo-inspired, Apple glass styled) */}
@@ -948,7 +979,7 @@ export function MapContainer({
       {/* Top-right: Layer options, Locate me, Zoom In / Out */}
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-2.5 items-end">
         {/* Layers + Locate Me Pill */}
-        <div className="flex flex-col bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] border border-black/[0.12] ring-1 ring-inset ring-white/75 overflow-hidden">
+        <div className="glass-panel flex flex-col bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] border border-black/[0.12] ring-1 ring-inset ring-white/75 overflow-hidden">
           <button
             onClick={() => setShowLayersMenu((v) => !v)}
             title="Map layers and options"
@@ -980,7 +1011,7 @@ export function MapContainer({
         </div>
 
         {/* Zoom In / Out Pill */}
-        <div className="flex flex-col bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] border border-black/[0.12] ring-1 ring-inset ring-white/75 overflow-hidden">
+        <div className="glass-panel flex flex-col bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] border border-black/[0.12] ring-1 ring-inset ring-white/75 overflow-hidden">
           <button
             onClick={handleZoomIn}
             title="Zoom in"
@@ -999,6 +1030,19 @@ export function MapContainer({
             <Minus className="w-5 h-5" aria-hidden />
           </button>
         </div>
+
+        {/* Reset North / Back to Iligan Center Pill (appears when panned away or rotated) */}
+        {showResetView && (
+          <button
+            type="button"
+            onClick={handleResetView}
+            title="Reset map to Iligan City center"
+            aria-label="Reset map to Iligan City center"
+            className="glass-panel w-11 h-11 rounded-[12px] bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_10px_28px_rgba(0,0,0,0.12)] border border-black/[0.12] ring-1 ring-inset ring-white/75 flex items-center justify-center text-accent hover:bg-white/90 active:scale-95 transition-all"
+          >
+            <Compass className="w-5 h-5" aria-hidden />
+          </button>
+        )}
 
         {/* Layers Popover Menu */}
         {showLayersMenu && (

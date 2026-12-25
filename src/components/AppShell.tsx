@@ -10,6 +10,8 @@ import { AboutModal } from '@/components/about/AboutModal';
 import { ReportIssueModal } from '@/components/about/ReportIssueModal';
 import { FareTableModal } from '@/components/routes/FareTableModal';
 import { CommuteStatsModal } from '@/components/search/CommuteStatsModal';
+import { QrShareModal } from '@/components/ui/QrShareModal';
+import type { WeatherInfo } from '@/components/map/WeatherChip';
 import { getStrings, Language, loadLanguage, saveLanguage } from '@/lib/i18n';
 import { LocalLandmark } from '@/lib/landmarks';
 import { TripSearch } from '@/components/search/TripSearch';
@@ -74,6 +76,9 @@ export function AppShell({
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [reportRouteCode, setReportRouteCode] = useState<string | null>(null);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [qrModal, setQrModal] = useState<{ title: string; url: string } | null>(null);
+  const [mapStyleMode, setMapStyleMode] = useState<'light' | 'muted' | 'dark'>('light');
+  const [weatherInfo, setWeatherInfo] = useState<WeatherInfo | null>(null);
   const [lang, setLang] = useState<Language>('en');
   const strings = getStrings(lang);
 
@@ -215,7 +220,8 @@ export function AppShell({
       } else if (e.key.toLowerCase() === 'm') {
         setIsPanelCollapsed((v) => !v);
       } else if (e.key === 'Escape') {
-        if (isReportOpen) setIsReportOpen(false);
+        if (qrModal) setQrModal(null);
+        else if (isReportOpen) setIsReportOpen(false);
         else if (isStatsOpen) setIsStatsOpen(false);
         else if (isFareTableOpen) setIsFareTableOpen(false);
         else if (isAboutOpen) setIsAboutOpen(false);
@@ -227,6 +233,7 @@ export function AppShell({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    qrModal,
     isReportOpen,
     isStatsOpen,
     isFareTableOpen,
@@ -382,9 +389,19 @@ export function AppShell({
     setSnap('half');
   }, []);
 
+  const handleOpenQr = useCallback((title: string) => {
+    if (typeof window !== 'undefined') {
+      setQrModal({ title, url: window.location.href });
+    }
+  }, []);
+
   // ── Render ────────────────────────────────────────────────────────────
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-canvas">
+    <main
+      className={`relative w-screen h-screen overflow-hidden bg-canvas ${
+        mapStyleMode === 'dark' ? 'dark-ui' : ''
+      }`}
+    >
       {/* Full-screen MapLibre Map */}
       <MapContainer
         routes={initialRoutes}
@@ -398,7 +415,10 @@ export function AppShell({
         originPin={activeTab === 'trip' ? originPin : null}
         destinationPin={activeTab === 'trip' ? destinationPin : null}
         isPanelCollapsed={isPanelCollapsed}
+        hideTopChipsOnMobile={snap === 'full'}
         onRouteToLandmark={handleRouteToLandmark}
+        onStyleModeChange={setMapStyleMode}
+        onWeatherChange={setWeatherInfo}
       />
 
       {/* Floating Left Panel (Desktop) / Draggable Bottom Sheet (Mobile) */}
@@ -453,6 +473,7 @@ export function AppShell({
                   setReportRouteCode(selectedRoute.code);
                   setIsReportOpen(true);
                 }}
+                onOpenQr={handleOpenQr}
                 onBack={() => handleSelectRoute(null)}
               />
             ) : (
@@ -477,6 +498,7 @@ export function AppShell({
                 originLabel={originLabel}
                 destinationLabel={destinationLabel}
                 lang={lang}
+                onOpenQr={handleOpenQr}
                 onBack={() => setViewingTripDetail(false)}
               />
             ) : (
@@ -484,6 +506,8 @@ export function AppShell({
                 status={tripStatus}
                 trips={tripResults}
                 isSearching={isSearching}
+                isRaining={Boolean(weatherInfo?.isRaining)}
+                weatherLabel={weatherInfo?.label ?? null}
                 selectedIndex={selectedTripIndex}
                 onSelect={handleSelectTripResult}
                 onClear={handleClearTrip}
@@ -548,6 +572,14 @@ export function AppShell({
         isOpen={isStatsOpen}
         onClose={() => setIsStatsOpen(false)}
         recentTrips={recentTrips}
+      />
+
+      {/* Offline QR Code Share Modal */}
+      <QrShareModal
+        isOpen={Boolean(qrModal)}
+        onClose={() => setQrModal(null)}
+        title={qrModal?.title ?? 'Share Jeeptify'}
+        url={qrModal?.url ?? ''}
       />
     </main>
   );
