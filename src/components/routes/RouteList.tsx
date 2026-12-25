@@ -195,6 +195,7 @@ export function RouteList({
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-transit-secondary pointer-events-none" />
           <input
             type="text"
+            data-search-input="true"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search routes (e.g. 6B)..."

@@ -7,7 +7,9 @@ import { DraggableSheet, SnapHeight } from '@/components/sheet/DraggableSheet';
 import { RouteList } from '@/components/routes/RouteList';
 import { RouteDetail } from '@/components/routes/RouteDetail';
 import { AboutModal } from '@/components/about/AboutModal';
+import { ReportIssueModal } from '@/components/about/ReportIssueModal';
 import { FareTableModal } from '@/components/routes/FareTableModal';
+import { CommuteStatsModal } from '@/components/search/CommuteStatsModal';
 import { getStrings, Language, loadLanguage, saveLanguage } from '@/lib/i18n';
 import { TripSearch } from '@/components/search/TripSearch';
 import { SearchResults } from '@/components/search/SearchResults';
@@ -63,10 +65,14 @@ export function AppShell({
 
   // ── Route-browse state ────────────────────────────────────────────────
   const [selectedRoute, setSelectedRoute] = useState<Route | null>(initialSelected);
+  const [compareRoute, setCompareRoute] = useState<Route | null>(null);
   const [snap, setSnap] = useState<SnapHeight>('half');
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isFareTableOpen, setIsFareTableOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [reportRouteCode, setReportRouteCode] = useState<string | null>(null);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [lang, setLang] = useState<Language>('en');
   const strings = getStrings(lang);
 
@@ -138,6 +144,7 @@ export function AppShell({
   // ── Route-browse handlers ─────────────────────────────────────────────
   const handleSelectRoute = useCallback((route: Route | null) => {
     setSelectedRoute(route);
+    setCompareRoute(null);
     if (route) {
       setSnap('half');
       if (typeof window !== 'undefined') {
@@ -170,9 +177,71 @@ export function AppShell({
     return () => window.removeEventListener('popstate', onPopState);
   }, [initialRoutes]);
 
+  // ── Keyboard shortcuts (/, Ctrl+K, M, Esc) ────────────────────────────
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsPanelCollapsed(false);
+        setSelectedRoute(null);
+        setCompareRoute(null);
+        setTimeout(() => {
+          const input = document.querySelector<HTMLInputElement>(
+            '[data-search-input="true"]'
+          );
+          input?.focus();
+        }, 50);
+        return;
+      }
+
+      if (isTyping) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        setIsPanelCollapsed(false);
+        const input = document.querySelector<HTMLInputElement>(
+          '[data-search-input="true"]'
+        );
+        input?.focus();
+      } else if (e.key.toLowerCase() === 'm') {
+        setIsPanelCollapsed((v) => !v);
+      } else if (e.key === 'Escape') {
+        if (isReportOpen) setIsReportOpen(false);
+        else if (isStatsOpen) setIsStatsOpen(false);
+        else if (isFareTableOpen) setIsFareTableOpen(false);
+        else if (isAboutOpen) setIsAboutOpen(false);
+        else if (compareRoute) setCompareRoute(null);
+        else if (viewingTripDetail) setViewingTripDetail(false);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isReportOpen,
+    isStatsOpen,
+    isFareTableOpen,
+    isAboutOpen,
+    compareRoute,
+    viewingTripDetail,
+  ]);
+
   // ── Trip-search handlers ──────────────────────────────────────────────
   const runSearch = useCallback(
-    (origin: LngLat, destination: LngLat, pax: PassengerType) => {
+    (
+      origin: LngLat,
+      destination: LngLat,
+      pax: PassengerType,
+      saveToHistory?: { oLabel: string | null; dLabel: string | null }
+    ) => {
       setTripSearched(true);
       setViewingTripDetail(false);
       setSnap('half');
@@ -190,6 +259,20 @@ export function AppShell({
         setTripResults(res.trips);
         setSelectedTripIndex(res.trips.length > 0 ? 0 : null);
 
+        if (saveToHistory) {
+          const topTrip = res.trips[0];
+          setRecentTrips(
+            addRecentTrip(
+              origin,
+              saveToHistory.oLabel,
+              destination,
+              saveToHistory.dLabel,
+              topTrip ? topTrip.legs.map((l) => l.routeCode) : undefined,
+              topTrip ? topTrip.totalFare : null
+            )
+          );
+        }
+
         if (typeof window !== 'undefined') {
           window.history.pushState(
             null,
@@ -204,10 +287,10 @@ export function AppShell({
 
   const handleSearch = useCallback(
     (origin: LngLat, destination: LngLat) => {
-      setRecentTrips(
-        addRecentTrip(origin, originLabel, destination, destinationLabel)
-      );
-      runSearch(origin, destination, passengerType);
+      runSearch(origin, destination, passengerType, {
+        oLabel: originLabel,
+        dLabel: destinationLabel,
+      });
     },
     [runSearch, passengerType, originLabel, destinationLabel]
   );
@@ -293,6 +376,7 @@ export function AppShell({
       <MapContainer
         routes={initialRoutes}
         selectedRoute={activeTab === 'routes' ? selectedRoute : null}
+        compareRoute={activeTab === 'routes' ? compareRoute : null}
         onSelectRoute={handleSelectRoute}
         onOpenAbout={() => setIsAboutOpen(true)}
         awaitingPin={activeTab === 'trip' ? awaitingPin : null}
@@ -333,6 +417,7 @@ export function AppShell({
               onClick={() => {
                 setActiveTab('trip');
                 setSelectedRoute(null);
+                setCompareRoute(null);
               }}
             >
               {strings.findTab}
@@ -345,8 +430,15 @@ export function AppShell({
             selectedRoute ? (
               <RouteDetail
                 route={selectedRoute}
+                allRoutes={initialRoutes}
+                compareRoute={compareRoute}
+                onSelectCompareRoute={setCompareRoute}
                 isFavorite={favoriteCodes.includes(selectedRoute.code.toUpperCase())}
                 onToggleFavorite={() => handleToggleFavorite(selectedRoute.code)}
+                onReportIssue={() => {
+                  setReportRouteCode(selectedRoute.code);
+                  setIsReportOpen(true);
+                }}
                 onBack={() => handleSelectRoute(null)}
               />
             ) : (
@@ -405,6 +497,7 @@ export function AppShell({
               onRemoveSavedPlace={handleRemoveSavedPlace}
               onSelectRecentTrip={handleSelectRecentTrip}
               onClearRecentTrips={handleClearRecentTrips}
+              onOpenCommuteStats={() => setIsStatsOpen(true)}
             />
           )}
         </div>
@@ -415,6 +508,10 @@ export function AppShell({
         isOpen={isAboutOpen}
         onClose={() => setIsAboutOpen(false)}
         routeCount={initialRoutes.length}
+        onOpenReport={() => {
+          setReportRouteCode(selectedRoute?.code ?? null);
+          setIsReportOpen(true);
+        }}
       />
 
       {/* Offline Fare Table Modal */}
@@ -423,6 +520,20 @@ export function AppShell({
         onClose={() => setIsFareTableOpen(false)}
         routes={initialRoutes}
         lang={lang}
+      />
+
+      {/* Report a Route / Fare Issue Modal */}
+      <ReportIssueModal
+        isOpen={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        defaultRouteCode={reportRouteCode}
+      />
+
+      {/* Local Commute Stats Modal */}
+      <CommuteStatsModal
+        isOpen={isStatsOpen}
+        onClose={() => setIsStatsOpen(false)}
+        recentTrips={recentTrips}
       />
     </main>
   );
