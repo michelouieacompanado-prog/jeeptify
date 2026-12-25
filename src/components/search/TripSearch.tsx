@@ -16,6 +16,7 @@ import {
   Briefcase,
   Clock,
   X,
+  BarChart3,
 } from 'lucide-react';
 
 export interface PhotonFeature {
@@ -50,6 +51,7 @@ interface TripSearchProps {
   onRemoveSavedPlace?: (slot: SavedPlaceSlot) => void;
   onSelectRecentTrip?: (trip: RecentTrip) => void;
   onClearRecentTrips?: () => void;
+  onOpenCommuteStats?: () => void;
 }
 
 function formatPin(pin: LngLat | null): string {
@@ -96,6 +98,7 @@ export function TripSearch({
   onRemoveSavedPlace,
   onSelectRecentTrip,
   onClearRecentTrips,
+  onOpenCommuteStats,
 }: TripSearchProps) {
   const [focus, setFocus] = useState<FieldFocus>(null);
   const [originText, setOriginText] = useState('');
@@ -253,6 +256,7 @@ export function TripSearch({
           <div className="relative flex-1 min-w-0">
             <input
               type="text"
+              data-search-input="true"
               aria-label="Origin"
               className="w-full min-h-[40px] text-sm bg-transparent text-transit-text placeholder:text-transit-tertiary outline-none"
               placeholder="From — search or tap map"
@@ -507,15 +511,27 @@ export function TripSearch({
               <Clock className="w-3 h-3" />
               Recent trips
             </span>
-            {onClearRecentTrips && (
-              <button
-                type="button"
-                onClick={onClearRecentTrips}
-                className="text-[11px] text-accent hover:underline font-medium"
-              >
-                Clear
-              </button>
-            )}
+            <div className="flex items-center gap-2.5">
+              {onOpenCommuteStats && (
+                <button
+                  type="button"
+                  onClick={onOpenCommuteStats}
+                  className="text-[11px] text-accent hover:underline font-medium inline-flex items-center gap-1"
+                >
+                  <BarChart3 className="w-3 h-3" />
+                  Stats
+                </button>
+              )}
+              {onClearRecentTrips && (
+                <button
+                  type="button"
+                  onClick={onClearRecentTrips}
+                  className="text-[11px] text-transit-secondary hover:text-transit-text font-medium"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
           <div className="rounded-[12px] bg-white/75 border border-black/[0.08] divide-y divide-black/[0.06] overflow-hidden">
             {recentTrips.map((trip) => (

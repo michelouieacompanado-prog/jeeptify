@@ -15,6 +15,15 @@ export interface RecentTrip {
   destination: LngLat;
   destinationLabel: string;
   timestamp: number;
+  routeCodes?: string[];
+  estimatedFare?: number | null;
+}
+
+export interface CommuteStats {
+  totalTrips: number;
+  topRoutes: Array<{ code: string; count: number }>;
+  averageFare: number | null;
+  estimatedWeeklySpend: number | null; // 10 rides/week (5 round trips)
 }
 
 const KEYS = {
@@ -117,7 +126,9 @@ export function addRecentTrip(
   origin: LngLat,
   originLabel: string | null,
   destination: LngLat,
-  destinationLabel: string | null
+  destinationLabel: string | null,
+  routeCodes?: string[],
+  estimatedFare?: number | null
 ): RecentTrip[] {
   const oLabel =
     originLabel?.trim() || `${origin[1].toFixed(4)}, ${origin[0].toFixed(4)}`;
@@ -135,6 +146,8 @@ export function addRecentTrip(
       destination,
       destinationLabel: dLabel,
       timestamp: Date.now(),
+      routeCodes,
+      estimatedFare,
     },
     ...current,
   ].slice(0, MAX_RECENT_TRIPS);
@@ -145,4 +158,42 @@ export function addRecentTrip(
 
 export function clearRecentTrips(): void {
   safeSet(KEYS.recentTrips, []);
+}
+
+/**
+ * Computes local commute summary stats from saved recent trips.
+ */
+export function computeCommuteStats(trips: RecentTrip[]): CommuteStats {
+  const counts = new Map<string, number>();
+  let fareSum = 0;
+  let fareCount = 0;
+
+  for (const t of trips) {
+    if (Array.isArray(t.routeCodes)) {
+      for (const code of t.routeCodes) {
+        const upper = code.toUpperCase();
+        counts.set(upper, (counts.get(upper) ?? 0) + 1);
+      }
+    }
+    if (typeof t.estimatedFare === 'number' && Number.isFinite(t.estimatedFare)) {
+      fareSum += t.estimatedFare;
+      fareCount++;
+    }
+  }
+
+  const topRoutes = Array.from(counts.entries())
+    .map(([code, count]) => ({ code, count }))
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
+    .slice(0, 4);
+
+  const averageFare = fareCount > 0 ? Number((fareSum / fareCount).toFixed(2)) : null;
+  const estimatedWeeklySpend =
+    averageFare !== null ? Number((averageFare * 10).toFixed(2)) : null;
+
+  return {
+    totalTrips: trips.length,
+    topRoutes,
+    averageFare,
+    estimatedWeeklySpend,
+  };
 }
