@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { TripResult } from '@/lib/find-rides';
+import { estimateTripEta } from '@/lib/eta';
 import { haversineDistanceMeters } from '@/lib/geo';
 import { getStrings, Language } from '@/lib/i18n';
 import { LngLat } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
+import { SukliHelper } from '@/components/routes/SukliHelper';
 import {
   ArrowLeft,
   ArrowRight,
@@ -47,6 +49,11 @@ export function TripDetail({
   onBack,
 }: TripDetailProps) {
   const s = getStrings(lang);
+  const eta = estimateTripEta(
+    trip.totalRideKm,
+    trip.totalWalkMeters,
+    trip.legs.length
+  );
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -302,9 +309,12 @@ export function TripDetail({
             )}
           </div>
           <span className="text-xs font-mono tabular-nums text-transit-secondary">
-            ~{trip.totalRideKm.toFixed(1)} km · {trip.totalWalkMeters} m
+            <strong className="font-sans text-transit-text">{eta.label}</strong> · ~
+            {trip.totalRideKm.toFixed(1)} km
           </span>
         </div>
+
+        {trip.totalFare !== null && <SukliHelper farePerRider={trip.totalFare} />}
       </div>
 
       {/* Live Ride Mode / Drop-Off Alert */}

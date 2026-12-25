@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { Route } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
+import { SukliHelper } from './SukliHelper';
 import { getRouteFareEntry } from '@/lib/fares';
 import { precomputeTransferGraph, TRANSFER_WALK_M } from '@/lib/find-rides';
 import {
@@ -224,6 +225,8 @@ export function RouteDetail({
             the final amount.
           </span>
         </p>
+
+        {fareEntry && <SukliHelper farePerRider={fareEntry.regular} />}
       </div>
 
       {/* Compare Two Routes */}
