@@ -110,18 +110,40 @@ input[type="range"].apple-slider::-moz-range-thumb {
   cursor: pointer;
 }
 
-/* Synced Dark Smoked-Glass UI when Dark map style is active */
-.dark-ui .glass-panel {
-  background-color: rgba(24, 24, 27, 0.80) !important;
-  border-color: rgba(255, 255, 255, 0.14) !important;
-  color: #F4F4F5 !important;
-  --tw-ring-color: rgba(255, 255, 255, 0.10) !important;
+/* Synced Apple Dark Mode Smoked-Glass UI when Dark map style is active */
+.dark-ui {
+  color-scheme: dark;
 }
 
-.dark-ui .glass-surface {
-  background-color: rgba(39, 39, 42, 0.78) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
+.dark-ui .glass-panel {
+  background-color: rgba(28, 31, 38, 0.84) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
   color: #F4F4F5 !important;
+  --tw-ring-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Override light translucent inner cards/buttons/popovers inside dark mode */
+.dark-ui [class*="bg-white"] {
+  background-color: rgba(40, 44, 54, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.dark-ui [class*="bg-black/"] {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.dark-ui [class*="border-black/"],
+.dark-ui [class*="divide-black/"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.dark-ui .bg-transit-borderSubtle {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.dark-ui .bg-transit-text {
+  background-color: #007AFF !important;
+  color: #FFFFFF !important;
 }
 
 .dark-ui .text-transit-text {
@@ -132,14 +154,33 @@ input[type="range"].apple-slider::-moz-range-thumb {
   color: #A1A1AA !important;
 }
 
+.dark-ui .text-transit-tertiary {
+  color: #71717A !important;
+}
+
 .dark-ui input,
 .dark-ui select,
 .dark-ui textarea {
+  color: #F4F4F5 !important;
+  background-color: rgba(30, 34, 42, 0.95) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.dark-ui select option {
+  background-color: #1C1F26;
   color: #F4F4F5;
 }
 
 .dark-ui .apple-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Keep QR code modal crisp white-on-black for phone camera scanning */
+.dark-ui [aria-labelledby="qr-share-title"] {
+  background-color: #FFFFFF !important;
+}
+.dark-ui [aria-labelledby="qr-share-title"] [class*="bg-white"] {
+  background-color: #FFFFFF !important;
 }
 
 /* Safe area padding for mobile bottom sheets */
