@@ -4,12 +4,14 @@ import React from 'react';
 import { TripResult, SearchStatus } from '@/lib/find-rides';
 import { estimateTripEta } from '@/lib/eta';
 import { Badge } from '@/components/ui/Badge';
-import { ArrowRight, AlertCircle, Loader2, ChevronRight } from 'lucide-react';
+import { ArrowRight, AlertCircle, Loader2, ChevronRight, CloudRain } from 'lucide-react';
 
 interface SearchResultsProps {
   status: SearchStatus;
   trips: TripResult[];
   isSearching: boolean;
+  isRaining?: boolean;
+  weatherLabel?: string | null;
   selectedIndex: number | null;
   onSelect: (index: number) => void;
   onClear: () => void;
@@ -29,6 +31,8 @@ export function SearchResults({
   status,
   trips,
   isSearching,
+  isRaining = false,
+  weatherLabel = null,
   selectedIndex,
   onSelect,
   onClear,
@@ -94,6 +98,16 @@ export function SearchResults({
           New search
         </button>
       </div>
+
+      {isRaining && (
+        <div className="flex items-start gap-2 px-3 py-2 rounded-[11px] bg-sky-50/90 border border-sky-200/80 text-sky-900 text-[11px] leading-snug">
+          <CloudRain className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" aria-hidden />
+          <span>
+            <strong>{weatherLabel ?? 'Rain'} in Iligan</strong> — allow extra
+            time for walking transfers and slower traffic.
+          </span>
+        </div>
+      )}
 
       <div className="space-y-2">
         {trips.map((trip, i) => {

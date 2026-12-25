@@ -4,10 +4,15 @@ import React, { useEffect, useState } from 'react';
 import { Sun, Cloud, CloudRain, CloudLightning, CloudDrizzle } from 'lucide-react';
 import { APP_CONFIG } from '@/lib/config';
 
-interface WeatherState {
+export interface WeatherInfo {
   tempC: number;
   label: string;
   code: number;
+  isRaining: boolean;
+}
+
+interface WeatherChipProps {
+  onWeatherChange?: (info: WeatherInfo) => void;
 }
 
 function describeWmoCode(code: number): string {
@@ -34,8 +39,8 @@ function WeatherIcon({ code }: { code: number }) {
   return <Cloud className="w-3.5 h-3.5 text-transit-secondary" aria-hidden />;
 }
 
-export function WeatherChip() {
-  const [weather, setWeather] = useState<WeatherState | null>(null);
+export function WeatherChip({ onWeatherChange }: WeatherChipProps) {
+  const [weather, setWeather] = useState<WeatherInfo | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -49,11 +54,14 @@ export function WeatherChip() {
         const temp = data.current.temperature_2m;
         const code = data.current.weather_code;
         if (typeof temp === 'number' && typeof code === 'number') {
-          setWeather({
+          const info: WeatherInfo = {
             tempC: Math.round(temp),
             code,
             label: describeWmoCode(code),
-          });
+            isRaining: code >= 51,
+          };
+          setWeather(info);
+          onWeatherChange?.(info);
         }
       })
       .catch(() => {
@@ -63,14 +71,14 @@ export function WeatherChip() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [onWeatherChange]);
 
   if (!weather) return null;
 
   return (
     <div
       title={`Current Iligan City weather: ${weather.tempC}°C, ${weather.label}`}
-      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_6px_20px_rgba(0,0,0,0.1)] border border-black/[0.12] ring-1 ring-inset ring-white/75 text-xs font-medium text-transit-text select-none"
+      className="glass-panel flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_6px_20px_rgba(0,0,0,0.1)] border border-black/[0.12] ring-1 ring-inset ring-white/75 text-xs font-medium text-transit-text select-none"
     >
       <WeatherIcon code={weather.code} />
       <span className="font-mono tabular-nums font-semibold">
