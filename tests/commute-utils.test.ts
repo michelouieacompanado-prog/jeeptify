@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { computeCommuteStats, RecentTrip } from '../src/lib/storage';
 import { findNearbyRoutes } from '../src/lib/nearby';
-import { searchLocalLandmarks } from '../src/lib/landmarks';
+import { ILIGAN_LANDMARKS, searchLocalLandmarks } from '../src/lib/landmarks';
+import { estimateTripEta } from '../src/lib/eta';
 import type { Route } from '../src/lib/types';
 
 function makeSimpleRoute(code: string, lat: number): Route {
@@ -85,10 +86,26 @@ describe('Commute stats, nearby routes & landmarks', () => {
     expect(matches[0].distanceMeters).toBeLessThan(matches[1].distanceMeters);
   });
 
-  it('matches local Iligan landmarks cleanly', () => {
+  it('matches local Iligan landmarks cleanly and covers all categories', () => {
     const msu = searchLocalLandmarks('msu');
     expect(msu.length).toBeGreaterThan(0);
     expect(msu[0].name).toContain('MSU-IIT');
     expect(searchLocalLandmarks('x')).toEqual([]);
+
+    const categories = new Set(ILIGAN_LANDMARKS.map((l) => l.category));
+    expect(categories.has('mall')).toBe(true);
+    expect(categories.has('school')).toBe(true);
+    expect(categories.has('hospital')).toBe(true);
+    expect(categories.has('civic')).toBe(true);
+  });
+
+  it('estimates realistic ETA range for direct and multi-leg trips', () => {
+    const direct = estimateTripEta(3.0, 200, 1);
+    expect(direct.minMinutes).toBeGreaterThanOrEqual(8);
+    expect(direct.maxMinutes).toBeGreaterThan(direct.minMinutes);
+    expect(direct.label).toContain('min');
+
+    const twoLeg = estimateTripEta(4.5, 350, 2);
+    expect(twoLeg.minMinutes).toBeGreaterThan(direct.minMinutes);
   });
 });
