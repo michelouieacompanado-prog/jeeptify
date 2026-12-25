@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Language } from '@/lib/i18n';
 
 export type SnapHeight = 'peek' | 'half' | 'full';
 
@@ -11,6 +12,8 @@ interface DraggableSheetProps {
   onSnapChange: (snap: SnapHeight) => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  lang?: Language;
+  onToggleLang?: () => void;
 }
 
 function getSnapTranslateY(snapState: SnapHeight, windowHeight: number): number {
@@ -27,6 +30,8 @@ export function DraggableSheet({
   onSnapChange,
   isCollapsed = false,
   onToggleCollapse,
+  lang = 'en',
+  onToggleLang,
 }: DraggableSheetProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragY, setDragY] = useState<number | null>(null);
@@ -124,15 +129,28 @@ export function DraggableSheet({
                 Iligan City
               </span>
             </div>
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              aria-label="Hide routes panel"
-              title="Hide panel"
-              className="w-8 h-8 rounded-[9px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
-            >
-              <PanelLeftClose className="w-4 h-4" aria-hidden />
-            </button>
+            <div className="flex items-center gap-1">
+              {onToggleLang && (
+                <button
+                  type="button"
+                  onClick={onToggleLang}
+                  aria-label="Toggle language between English and Bisaya"
+                  title="Switch language"
+                  className="px-2 h-7 rounded-[7px] text-[11px] font-semibold bg-black/[0.05] hover:bg-black/[0.09] text-transit-text transition-colors"
+                >
+                  {lang === 'en' ? 'EN' : 'Bisaya'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label="Hide routes panel"
+                title="Hide panel"
+                className="w-8 h-8 rounded-[9px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
+              >
+                <PanelLeftClose className="w-4 h-4" aria-hidden />
+              </button>
+            </div>
           </div>
         )}
 

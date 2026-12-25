@@ -4,10 +4,12 @@ import React, { useState } from 'react';
 import { Route } from '@/lib/types';
 import { Badge } from '@/components/ui/Badge';
 import { getRouteFareEntry } from '@/lib/fares';
-import { ArrowLeft, Info, Share2, Check } from 'lucide-react';
+import { ArrowLeft, Info, Share2, Check, Star } from 'lucide-react';
 
 interface RouteDetailProps {
   route: Route;
+  isFavorite?: boolean;
+  onToggleFavorite?: () => void;
   onBack: () => void;
 }
 
@@ -15,7 +17,12 @@ function formatPeso(amount: number): string {
   return `₱${amount.toFixed(2)}`;
 }
 
-export function RouteDetail({ route, onBack }: RouteDetailProps) {
+export function RouteDetail({
+  route,
+  isFavorite = false,
+  onToggleFavorite,
+  onBack,
+}: RouteDetailProps) {
   const fareEntry = getRouteFareEntry(route.code);
   const [copied, setCopied] = useState(false);
 
@@ -55,12 +62,32 @@ export function RouteDetail({ route, onBack }: RouteDetailProps) {
           All routes
         </button>
 
-        <button
-          type="button"
-          onClick={handleShare}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors min-h-[36px]"
-          aria-label="Share route link"
-        >
+        <div className="flex items-center gap-1.5">
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={onToggleFavorite}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors text-transit-secondary hover:text-amber-500"
+              aria-label={
+                isFavorite
+                  ? `Remove ${route.code} from favorites`
+                  : `Add ${route.code} to favorites`
+              }
+              aria-pressed={isFavorite}
+            >
+              <Star
+                className={`w-4 h-4 ${
+                  isFavorite ? 'fill-amber-400 text-amber-500' : ''
+                }`}
+              />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.04] hover:bg-black/[0.07] transition-colors min-h-[36px]"
+            aria-label="Share route link"
+          >
           {copied ? (
             <>
               <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -73,6 +100,7 @@ export function RouteDetail({ route, onBack }: RouteDetailProps) {
             </>
           )}
         </button>
+        </div>
       </div>
 
       {/* Route Identity Header */}

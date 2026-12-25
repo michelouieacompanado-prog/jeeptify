@@ -7,6 +7,8 @@ import { DraggableSheet, SnapHeight } from '@/components/sheet/DraggableSheet';
 import { RouteList } from '@/components/routes/RouteList';
 import { RouteDetail } from '@/components/routes/RouteDetail';
 import { AboutModal } from '@/components/about/AboutModal';
+import { FareTableModal } from '@/components/routes/FareTableModal';
+import { getStrings, Language, loadLanguage, saveLanguage } from '@/lib/i18n';
 import { TripSearch } from '@/components/search/TripSearch';
 import { SearchResults } from '@/components/search/SearchResults';
 import { TripDetail } from '@/components/search/TripDetail';
@@ -17,6 +19,19 @@ import {
   SearchStatus,
   PassengerType,
 } from '@/lib/find-rides';
+import {
+  loadFavoriteRouteCodes,
+  toggleFavoriteRouteCode,
+  loadSavedPlaces,
+  savePlace,
+  removeSavedPlace,
+  loadRecentTrips,
+  addRecentTrip,
+  clearRecentTrips,
+  SavedPlace,
+  SavedPlaceSlot,
+  RecentTrip,
+} from '@/lib/storage';
 
 type AppTab = 'routes' | 'trip';
 
@@ -51,6 +66,9 @@ export function AppShell({
   const [snap, setSnap] = useState<SnapHeight>('half');
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isFareTableOpen, setIsFareTableOpen] = useState(false);
+  const [lang, setLang] = useState<Language>('en');
+  const strings = getStrings(lang);
 
   // ── Trip-search state ─────────────────────────────────────────────────
   const [originPin, setOriginPin] = useState<LngLat | null>(initialTripOrigin ?? null);
@@ -66,6 +84,46 @@ export function AppShell({
   const [isSearching, setIsSearching] = useState(false);
   const [selectedTripIndex, setSelectedTripIndex] = useState<number | null>(null);
   const [viewingTripDetail, setViewingTripDetail] = useState(false);
+
+  // ── Persisted user preferences (localStorage) ─────────────────────────
+  const [favoriteCodes, setFavoriteCodes] = useState<string[]>([]);
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>([]);
+  const [recentTrips, setRecentTrips] = useState<RecentTrip[]>([]);
+
+  useEffect(() => {
+    setFavoriteCodes(loadFavoriteRouteCodes());
+    setSavedPlaces(loadSavedPlaces());
+    setRecentTrips(loadRecentTrips());
+    setLang(loadLanguage());
+  }, []);
+
+  const handleToggleLang = useCallback(() => {
+    setLang((prev) => {
+      const next: Language = prev === 'en' ? 'ceb' : 'en';
+      saveLanguage(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleFavorite = useCallback((code: string) => {
+    setFavoriteCodes(toggleFavoriteRouteCode(code));
+  }, []);
+
+  const handleSavePlace = useCallback(
+    (slot: SavedPlaceSlot, coord: LngLat, label: string) => {
+      setSavedPlaces(savePlace({ slot, coordinates: coord, label }));
+    },
+    []
+  );
+
+  const handleRemoveSavedPlace = useCallback((slot: SavedPlaceSlot) => {
+    setSavedPlaces(removeSavedPlace(slot));
+  }, []);
+
+  const handleClearRecentTrips = useCallback(() => {
+    clearRecentTrips();
+    setRecentTrips([]);
+  }, []);
 
   const activeTripResult =
     selectedTripIndex !== null ? tripResults[selectedTripIndex] ?? null : null;
@@ -146,7 +204,21 @@ export function AppShell({
 
   const handleSearch = useCallback(
     (origin: LngLat, destination: LngLat) => {
+      setRecentTrips(
+        addRecentTrip(origin, originLabel, destination, destinationLabel)
+      );
       runSearch(origin, destination, passengerType);
+    },
+    [runSearch, passengerType, originLabel, destinationLabel]
+  );
+
+  const handleSelectRecentTrip = useCallback(
+    (trip: RecentTrip) => {
+      setOriginPin(trip.origin);
+      setOriginLabel(trip.originLabel);
+      setDestinationPin(trip.destination);
+      setDestinationLabel(trip.destinationLabel);
+      runSearch(trip.origin, trip.destination, passengerType);
     },
     [runSearch, passengerType]
   );
@@ -237,6 +309,8 @@ export function AppShell({
         onSnapChange={setSnap}
         isCollapsed={isPanelCollapsed}
         onToggleCollapse={() => setIsPanelCollapsed((v) => !v)}
+        lang={lang}
+        onToggleLang={handleToggleLang}
       >
         {/* iOS-style Segmented Control */}
         <div className="px-1 pt-1 pb-2">
@@ -252,7 +326,7 @@ export function AppShell({
                 setAwaitingPin(null);
               }}
             >
-              Routes
+              {strings.routesTab}
             </TabButton>
             <TabButton
               active={activeTab === 'trip'}
@@ -261,7 +335,7 @@ export function AppShell({
                 setSelectedRoute(null);
               }}
             >
-              Find jeepney
+              {strings.findTab}
             </TabButton>
           </div>
         </div>
@@ -271,6 +345,8 @@ export function AppShell({
             selectedRoute ? (
               <RouteDetail
                 route={selectedRoute}
+                isFavorite={favoriteCodes.includes(selectedRoute.code.toUpperCase())}
+                onToggleFavorite={() => handleToggleFavorite(selectedRoute.code)}
                 onBack={() => handleSelectRoute(null)}
               />
             ) : (
@@ -278,8 +354,14 @@ export function AppShell({
                 routes={initialRoutes}
                 directory={initialDirectory}
                 selectedRoute={selectedRoute}
+                favoriteCodes={favoriteCodes}
+                onToggleFavorite={handleToggleFavorite}
                 onSelectRoute={handleSelectRoute}
                 onOpenAbout={() => setIsAboutOpen(true)}
+                onOpenFareTable={() => setIsFareTableOpen(true)}
+                fareTableLabel={strings.fareTable}
+                aboutLabel={strings.aboutData}
+                nearMeLabel={strings.nearMe}
               />
             )
           ) : tripSearched ? (
@@ -288,6 +370,7 @@ export function AppShell({
                 trip={activeTripResult}
                 originLabel={originLabel}
                 destinationLabel={destinationLabel}
+                lang={lang}
                 onBack={() => setViewingTripDetail(false)}
               />
             ) : (
@@ -316,6 +399,12 @@ export function AppShell({
               onRequestDestinationPin={() => setAwaitingPin('destination')}
               onClear={handleClearTrip}
               awaitingPin={awaitingPin}
+              savedPlaces={savedPlaces}
+              recentTrips={recentTrips}
+              onSavePlace={handleSavePlace}
+              onRemoveSavedPlace={handleRemoveSavedPlace}
+              onSelectRecentTrip={handleSelectRecentTrip}
+              onClearRecentTrips={handleClearRecentTrips}
             />
           )}
         </div>
@@ -326,6 +415,14 @@ export function AppShell({
         isOpen={isAboutOpen}
         onClose={() => setIsAboutOpen(false)}
         routeCount={initialRoutes.length}
+      />
+
+      {/* Offline Fare Table Modal */}
+      <FareTableModal
+        isOpen={isFareTableOpen}
+        onClose={() => setIsFareTableOpen(false)}
+        routes={initialRoutes}
+        lang={lang}
       />
     </main>
   );

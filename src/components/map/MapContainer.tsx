@@ -5,6 +5,9 @@ import maplibregl, { Map as MapLibreMap, LngLatBounds } from 'maplibre-gl';
 import { Route, LngLat } from '@/lib/types';
 import { APP_CONFIG, getRouteColor } from '@/lib/config';
 import type { TripResult } from '@/lib/find-rides';
+import { ILIGAN_LANDMARKS } from '@/lib/landmarks';
+import { findNearbyRoutes, NEARBY_RADIUS_M, NearbyRouteMatch } from '@/lib/nearby';
+import { Badge } from '@/components/ui/Badge';
 import {
   Navigation,
   Layers,
@@ -12,12 +15,14 @@ import {
   AlertCircle,
   Plus,
   Minus,
+  X,
 } from 'lucide-react';
 
-// Local OpenFreeMap Positron-derived styles in public/
-const STYLE_URLS: Record<'light' | 'muted', string> = {
+// Local OpenFreeMap styles + official OpenFreeMap dark style
+const STYLE_URLS: Record<'light' | 'muted' | 'dark', string> = {
   light: '/map-style.json',
   muted: '/map-style-muted.json',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 
 const LINE_WIDTH = 5;
@@ -55,13 +60,18 @@ export function MapContainer({
   const originPinMarkerRef = useRef<maplibregl.Marker | null>(null);
   const destPinMarkerRef = useRef<maplibregl.Marker | null>(null);
   const tripMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const landmarkMarkersRef = useRef<maplibregl.Marker[]>([]);
+  const inspectMarkerRef = useRef<maplibregl.Marker | null>(null);
 
-  const [styleMode, setStyleMode] = useState<'light' | 'muted'>('light');
+  const [styleMode, setStyleMode] = useState<'light' | 'muted' | 'dark'>('light');
   const [showAllRoutes, setShowAllRoutes] = useState(false);
+  const [showLandmarks, setShowLandmarks] = useState(true);
   const [showLayersMenu, setShowLayersMenu] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   const [showFareNotice, setShowFareNotice] = useState(false);
+  const [inspectMatches, setInspectMatches] = useState<NearbyRouteMatch[] | null>(null);
+  const [inspectCoord, setInspectCoord] = useState<LngLat | null>(null);
 
   const routesRef = useRef(routes);
   const selectedRouteRef = useRef(selectedRoute);
@@ -374,12 +384,18 @@ export function MapContainer({
     map.on('click', (e) => {
       const clicked: LngLat = [e.lngLat.lng, e.lngLat.lat];
 
-      // Trip pin-drop mode
+      // Trip pin-drop mode takes priority
       const awaiting = awaitingPinRef.current;
       const pinDrop = onMapPinDropRef.current;
       if (awaiting && pinDrop) {
         pinDrop(clicked, awaiting);
+        return;
       }
+
+      // Otherwise open "What passes here?" transfer explorer
+      const nearby = findNearbyRoutes(clicked, routesRef.current, NEARBY_RADIUS_M);
+      setInspectCoord(clicked);
+      setInspectMatches(nearby);
     });
 
     mapRef.current = map;
@@ -470,8 +486,64 @@ export function MapContainer({
     }
   }, [destinationPin]);
 
+  // Toggleable Iligan landmark pins
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    landmarkMarkersRef.current.forEach((m) => m.remove());
+    landmarkMarkersRef.current = [];
+
+    if (!showLandmarks) return;
+
+    const isDark = styleMode === 'dark';
+    for (const lm of ILIGAN_LANDMARKS) {
+      const el = document.createElement('div');
+      el.className = 'flex items-center gap-1 pointer-events-none select-none';
+
+      const dot = document.createElement('span');
+      dot.className =
+        'w-2.5 h-2.5 rounded-full bg-indigo-500 border-[1.5px] border-white shadow-sm shrink-0';
+
+      const label = document.createElement('span');
+      label.className = `text-[10px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap shadow-sm border ${
+        isDark
+          ? 'bg-zinc-900/85 text-zinc-100 border-white/15'
+          : 'bg-white/88 text-zinc-800 border-black/[0.08]'
+      }`;
+      label.textContent = lm.name.replace(' (Tibanga Campus)', '');
+
+      el.appendChild(dot);
+      el.appendChild(label);
+
+      landmarkMarkersRef.current.push(
+        new maplibregl.Marker({ element: el, anchor: 'left' })
+          .setLngLat(lm.coordinates)
+          .addTo(map)
+      );
+    }
+  }, [showLandmarks, styleMode]);
+
+  // "What passes here?" marker pin
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    inspectMarkerRef.current?.remove();
+    inspectMarkerRef.current = null;
+
+    if (!inspectCoord) return;
+
+    const el = document.createElement('div');
+    el.className =
+      'w-4 h-4 rounded-full bg-zinc-800 border-2 border-white shadow-md ring-4 ring-zinc-800/20';
+    inspectMarkerRef.current = new maplibregl.Marker({ element: el })
+      .setLngLat(inspectCoord)
+      .addTo(map);
+  }, [inspectCoord]);
+
   const switchMapStyle = useCallback(
-    (nextMode: 'light' | 'muted') => {
+    (nextMode: 'light' | 'muted' | 'dark') => {
       const map = mapRef.current;
       if (!map || nextMode === styleMode) return;
       setStyleMode(nextMode);
@@ -652,32 +724,41 @@ export function MapContainer({
 
         {/* Layers Popover Menu */}
         {showLayersMenu && (
-          <div className="w-56 p-3.5 rounded-card bg-white/95 backdrop-blur-md shadow-float border border-black/[0.08] text-xs space-y-3">
+          <div className="w-60 p-3.5 rounded-card bg-white/95 backdrop-blur-md shadow-float border border-black/[0.08] text-xs space-y-3">
             <div className="font-semibold text-transit-text">Map Style</div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => switchMapStyle('light')}
-                className={`py-2 px-2.5 rounded-control border text-center font-medium transition-colors ${
-                  styleMode === 'light'
-                    ? 'bg-accent text-white border-accent'
-                    : 'bg-white text-transit-text border-black/[0.08] hover:bg-black/[0.03]'
-                }`}
-              >
-                Apple Light
-              </button>
-              <button
-                onClick={() => switchMapStyle('muted')}
-                className={`py-2 px-2.5 rounded-control border text-center font-medium transition-colors ${
-                  styleMode === 'muted'
-                    ? 'bg-accent text-white border-accent'
-                    : 'bg-white text-transit-text border-black/[0.08] hover:bg-black/[0.03]'
-                }`}
-              >
-                Muted Gray
-              </button>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([
+                { mode: 'light', label: 'Light' },
+                { mode: 'muted', label: 'Muted' },
+                { mode: 'dark', label: 'Dark' },
+              ] as const).map(({ mode, label }) => (
+                <button
+                  key={mode}
+                  onClick={() => switchMapStyle(mode)}
+                  className={`py-2 px-2 rounded-control border text-center font-medium transition-colors ${
+                    styleMode === mode
+                      ? 'bg-accent text-white border-accent'
+                      : 'bg-white text-transit-text border-black/[0.08] hover:bg-black/[0.03]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             <div className="h-px bg-transit-borderSubtle" />
+
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span className="font-medium text-transit-text">
+                Show landmarks
+              </span>
+              <input
+                type="checkbox"
+                checked={showLandmarks}
+                onChange={(e) => setShowLandmarks(e.target.checked)}
+                className="w-4 h-4 accent-[#007AFF] rounded cursor-pointer"
+              />
+            </label>
 
             <label className="flex items-center justify-between gap-2 cursor-pointer">
               <span className="font-medium text-transit-text">
@@ -699,6 +780,73 @@ export function MapContainer({
           </div>
         )}
       </div>
+
+      {/* Tap-on-Map "What Passes Here?" Transfer Explorer Card */}
+      {inspectMatches !== null && inspectCoord && !awaitingPin && (
+        <div
+          className={`fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-black/[0.12] ring-1 ring-inset ring-white/75 shadow-[0_12px_32px_rgba(0,0,0,0.16)] p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+            isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold text-transit-text text-sm leading-tight">
+                What passes here?
+              </h3>
+              <p className="text-[11px] text-transit-secondary font-mono tabular-nums">
+                Within {NEARBY_RADIUS_M} m · {inspectCoord[1].toFixed(4)},{' '}
+                {inspectCoord[0].toFixed(4)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setInspectMatches(null);
+                setInspectCoord(null);
+              }}
+              aria-label="Close nearby routes card"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-transit-secondary hover:bg-black/[0.06]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {inspectMatches.length === 0 ? (
+            <p className="text-transit-secondary py-1">
+              No mapped jeepney route passes within {NEARBY_RADIUS_M} m of this spot.
+            </p>
+          ) : (
+            <div className="rounded-[12px] bg-white/85 border border-black/[0.07] divide-y divide-black/[0.06] max-h-44 overflow-y-auto apple-scrollbar">
+              {inspectMatches.map((m) => (
+                <button
+                  key={m.route.code}
+                  type="button"
+                  onClick={() => {
+                    onSelectRoute(m.route);
+                    setInspectMatches(null);
+                    setInspectCoord(null);
+                  }}
+                  className="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-black/[0.03] text-left transition-colors"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Badge
+                      code={m.route.code}
+                      color={m.route.color}
+                      size="sm"
+                    />
+                    <span className="font-medium text-transit-text truncate">
+                      {m.route.name}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-accent font-mono tabular-nums shrink-0">
+                    {m.distanceMeters} m
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
