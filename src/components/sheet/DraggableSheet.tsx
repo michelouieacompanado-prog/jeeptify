@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Language } from '@/lib/i18n';
+import { InstallAppButton } from '@/components/InstallAppButton';
 
 export type SnapHeight = 'peek' | 'half' | 'full';
 
@@ -130,6 +131,7 @@ export function DraggableSheet({
               </span>
             </div>
             <div className="flex items-center gap-1">
+              <InstallAppButton />
               {onToggleLang && (
                 <button
                   type="button"
