@@ -17,6 +17,8 @@ import {
   Navigation,
   Bell,
   Square,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 
 interface TripDetailProps {
@@ -46,6 +48,61 @@ export function TripDetail({
 }: TripDetailProps) {
   const s = getStrings(lang);
   const [copied, setCopied] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  // Stop speech synthesis on unmount
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const handleToggleSpeech = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+
+    const spokenSteps: string[] = [];
+    trip.legs.forEach((leg, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === trip.legs.length - 1;
+      const nearBoard =
+        isFirst && originLabel ? originLabel : 'the boarding point';
+      const nearAlight =
+        isLast && destinationLabel ? destinationLabel : 'the drop-off point';
+
+      spokenSteps.push(
+        isFirst
+          ? s.walkToRoad(leg.walkBeforeMeters, nearBoard)
+          : s.walkTransfer(leg.walkBeforeMeters, leg.routeCode)
+      );
+      spokenSteps.push(
+        `${s.boardJeep(leg.routeCode, leg.routeName)}. ${s.rideAbout(
+          leg.rideKm.toFixed(1)
+        )}. ${s.getOffNear(nearAlight)}.`
+      );
+    });
+    spokenSteps.push(
+      s.walkToDest(
+        trip.walkAfterLastMeters,
+        destinationLabel ?? 'your destination'
+      )
+    );
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(spokenSteps.join(' '));
+    utterance.lang = lang === 'ceb' ? 'fil-PH' : 'en-US';
+    utterance.rate = 0.96;
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    setIsSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
 
   // Live Ride Mode state
   const [rideActive, setRideActive] = useState(false);
@@ -176,6 +233,23 @@ export function TripDetail({
           <span className="text-xs font-medium text-transit-secondary bg-black/[0.04] px-2.5 py-0.5 rounded-full">
             {passengerLabel}
           </span>
+          <button
+            type="button"
+            onClick={handleToggleSpeech}
+            className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-control transition-colors min-h-[32px] ${
+              isSpeaking
+                ? 'bg-accent text-white'
+                : 'text-transit-secondary hover:text-transit-text bg-black/[0.04] hover:bg-black/[0.07]'
+            }`}
+            aria-label={isSpeaking ? 'Stop voice readout' : 'Read steps aloud'}
+            title={isSpeaking ? 'Stop reading' : 'Listen to directions'}
+          >
+            {isSpeaking ? (
+              <VolumeX className="w-3.5 h-3.5" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5" />
+            )}
+          </button>
           <button
             type="button"
             onClick={handleShare}
