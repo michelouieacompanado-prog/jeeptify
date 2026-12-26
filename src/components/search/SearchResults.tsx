@@ -137,10 +137,10 @@ export function SearchResults({
               key={trip.id}
               type="button"
               onClick={() => onSelect(i)}
-              className={`w-full text-left rounded-[14px] border p-3 transition min-h-[64px] ${
+              className={`glass-card w-full text-left rounded-[14px] border p-3 transition min-h-[64px] ${
                 isSelected
-                  ? 'border-accent bg-accent/5 ring-1 ring-accent/20'
-                  : 'border-black/[0.08] bg-white/85 hover:bg-white'
+                  ? 'border-accent ring-2 ring-accent/25'
+                  : 'hover:border-black/[0.18]'
               }`}
               aria-pressed={isSelected}
             >

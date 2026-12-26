@@ -273,14 +273,14 @@ export function TripDetail({
           <ArrowLeft className="w-4 h-4" />
           {s.allTripOptions}
         </button>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={handleToggleSpeech}
-            className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1.5 rounded-control transition-colors min-h-[32px] ${
+            className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-1.5 rounded-control border transition-colors min-h-[32px] ${
               isSpeaking
-                ? 'bg-accent text-white'
-                : 'text-transit-secondary hover:text-transit-text bg-black/[0.05] hover:bg-black/[0.08]'
+                ? 'bg-accent text-white border-accent'
+                : 'glass-card text-transit-text hover:text-accent'
             }`}
             aria-label={isSpeaking ? 'Stop voice readout' : 'Read steps aloud'}
             title={isSpeaking ? 'Stop reading' : 'Listen to directions'}
@@ -299,7 +299,7 @@ export function TripDetail({
                   `Trip: ${trip.legs.map((l) => l.routeCode).join(' → ')}`
                 )
               }
-              className="inline-flex items-center justify-center w-8 h-8 rounded-control bg-black/[0.05] hover:bg-black/[0.08] text-transit-secondary hover:text-transit-text transition-colors"
+              className="glass-card inline-flex items-center justify-center w-8 h-8 rounded-control border text-transit-text hover:text-accent transition-colors"
               aria-label="Show QR code for trip"
               title="QR code"
             >
@@ -309,7 +309,7 @@ export function TripDetail({
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1 text-xs font-medium text-transit-secondary hover:text-transit-text px-2 py-1.5 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors min-h-[32px]"
+            className="glass-card inline-flex items-center gap-1 text-xs font-semibold text-transit-text hover:text-accent px-2.5 py-1.5 rounded-control border transition-colors min-h-[32px]"
             aria-label="Share trip link"
           >
             {copied ? (
@@ -328,7 +328,7 @@ export function TripDetail({
       </div>
 
       {/* Trip summary header */}
-      <div className="p-3 rounded-[14px] border border-black/[0.08] bg-white/85 space-y-2 shadow-subtle">
+      <div className="glass-card p-3.5 rounded-[15px] border space-y-2">
         <div className="flex items-center gap-1.5 flex-wrap">
           {trip.legs.map((leg, idx) => (
             <React.Fragment key={`${leg.routeCode}-${idx}`}>
@@ -396,7 +396,7 @@ export function TripDetail({
               type="button"
               onClick={onReturnTrip}
               title="Swap origin & destination to find your return trip"
-              className="px-3 min-h-[42px] rounded-[10px] text-xs font-semibold border border-black/[0.1] bg-white/80 hover:bg-white text-transit-text flex items-center gap-1.5 shrink-0 transition"
+              className="glass-card px-3 min-h-[42px] rounded-[10px] text-xs font-semibold border text-transit-text hover:border-black/[0.18] flex items-center gap-1.5 shrink-0 transition"
             >
               <ArrowLeftRight className="w-3.5 h-3.5 text-accent" />
               Return
@@ -517,7 +517,7 @@ export function TripDetail({
                   </span>
                 </li>
 
-                <li className="flex items-start gap-2.5 p-2.5 rounded-control border border-black/[0.06] bg-white/65">
+                <li className="glass-card flex items-start gap-2.5 p-3 rounded-[12px] border">
                   <Bus
                     className="w-4 h-4 shrink-0 mt-0.5"
                     style={{ color: leg.routeColor }}
@@ -558,7 +558,7 @@ export function TripDetail({
       </div>
 
       {/* Fare disclaimer */}
-      <div className="flex items-start gap-2 p-2.5 rounded-control bg-black/[0.03] border border-black/[0.06] text-[11px] text-transit-secondary leading-relaxed">
+      <div className="glass-card flex items-start gap-2 p-2.5 rounded-[11px] border text-[11px] text-transit-secondary leading-relaxed">
         <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
         <span>{s.fareDisclaimer}</span>
       </div>

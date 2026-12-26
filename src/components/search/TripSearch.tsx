@@ -374,7 +374,7 @@ export function TripSearch({
           Passenger type · discounted fares for Student, Senior &amp; PWD
         </span>
         <div
-          className="grid grid-cols-4 p-1 rounded-[10px] bg-black/[0.06]"
+          className="grid grid-cols-4 p-1 rounded-[11px] bg-black/[0.08] border border-black/[0.06]"
           role="radiogroup"
           aria-label="Passenger type"
         >
@@ -387,7 +387,7 @@ export function TripSearch({
               onClick={() => onChangePassengerType(opt.value)}
               className={`py-1.5 px-1 rounded-[8px] text-xs font-semibold transition-all duration-150 ${
                 passengerType === opt.value
-                  ? 'segment-active bg-white text-transit-text shadow-subtle'
+                  ? 'segment-active bg-white text-transit-text shadow-[0_2px_6px_rgba(0,0,0,0.12)]'
                   : 'text-transit-secondary hover:text-transit-text'
               }`}
             >
@@ -418,7 +418,7 @@ export function TripSearch({
           </button>
 
           {showOptions && (
-            <div className="p-2.5 rounded-[12px] bg-black/[0.04] border border-black/[0.06] space-y-2.5 text-xs">
+            <div className="glass-card p-3 rounded-[13px] border space-y-2.5 text-xs">
               {onChangeMaxWalkMeters && (
                 <div className="space-y-1">
                   <span className="text-[11px] text-transit-secondary block">
