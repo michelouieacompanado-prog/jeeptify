@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { TripResult } from '@/lib/find-rides';
 import { estimateTripEta } from '@/lib/eta';
+import { downloadTripCardPng } from '@/lib/trip-card-png';
 import { haversineDistanceMeters } from '@/lib/geo';
 import { getStrings, Language } from '@/lib/i18n';
 import { LngLat } from '@/lib/types';
@@ -11,6 +12,7 @@ import { SukliHelper } from '@/components/routes/SukliHelper';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowLeftRight,
   Footprints,
   Bus,
   AlertCircle,
@@ -23,6 +25,7 @@ import {
   VolumeX,
   QrCode,
   ClipboardList,
+  Download,
 } from 'lucide-react';
 
 interface TripDetailProps {
@@ -31,6 +34,7 @@ interface TripDetailProps {
   destinationLabel: string | null;
   lang?: Language;
   onOpenQr?: (title: string) => void;
+  onReturnTrip?: () => void;
   onBack: () => void;
 }
 
@@ -50,6 +54,7 @@ export function TripDetail({
   destinationLabel,
   lang = 'en',
   onOpenQr,
+  onReturnTrip,
   onBack,
 }: TripDetailProps) {
   const s = getStrings(lang);
@@ -361,29 +366,43 @@ export function TripDetail({
         {trip.totalFare !== null && <SukliHelper farePerRider={trip.totalFare} />}
       </div>
 
-      {/* Live Ride Mode / Drop-Off Alert */}
+      {/* Live Ride Mode + Return Trip Actions */}
       <div className="space-y-2">
-        <button
-          type="button"
-          onClick={handleToggleRideMode}
-          className={`w-full min-h-[42px] rounded-[10px] text-xs font-semibold flex items-center justify-center gap-2 transition ${
-            rideActive
-              ? 'bg-rose-600 text-white hover:bg-rose-700'
-              : 'bg-accent text-white hover:bg-accent-hover shadow-subtle'
-          }`}
-        >
-          {rideActive ? (
-            <>
-              <Square className="w-3.5 h-3.5 fill-current" />
-              {s.stopRideMode}
-            </>
-          ) : (
-            <>
-              <Navigation className="w-3.5 h-3.5" />
-              {s.startRideMode}
-            </>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleToggleRideMode}
+            className={`flex-1 min-h-[42px] rounded-[10px] text-xs font-semibold flex items-center justify-center gap-2 transition ${
+              rideActive
+                ? 'bg-rose-600 text-white hover:bg-rose-700'
+                : 'bg-accent text-white hover:bg-accent-hover shadow-subtle'
+            }`}
+          >
+            {rideActive ? (
+              <>
+                <Square className="w-3.5 h-3.5 fill-current" />
+                {s.stopRideMode}
+              </>
+            ) : (
+              <>
+                <Navigation className="w-3.5 h-3.5" />
+                {s.startRideMode}
+              </>
+            )}
+          </button>
+
+          {onReturnTrip && (
+            <button
+              type="button"
+              onClick={onReturnTrip}
+              title="Swap origin & destination to find your return trip"
+              className="px-3 min-h-[42px] rounded-[10px] text-xs font-semibold border border-black/[0.1] bg-white/80 hover:bg-white text-transit-text flex items-center gap-1.5 shrink-0 transition"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-accent" />
+              Return
+            </button>
           )}
-        </button>
+        </div>
 
         {rideActive && (
           <div
@@ -438,29 +457,42 @@ export function TripDetail({
         )}
       </div>
 
-      {/* Step-by-step directions + Copy Itinerary */}
+      {/* Step-by-step directions + Copy Itinerary + Save PNG */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-transit-secondary">
             {s.stepByStep}
           </h3>
-          <button
-            type="button"
-            onClick={handleCopyItinerary}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
-          >
-            {copiedText ? (
-              <>
-                <Check className="w-3 h-3 text-emerald-600" />
-                <span>Copied text</span>
-              </>
-            ) : (
-              <>
-                <ClipboardList className="w-3 h-3" />
-                <span>Copy for Messenger</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                downloadTripCardPng(trip, originLabel, destinationLabel)
+              }
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+              title="Download trip card as PNG image"
+            >
+              <Download className="w-3 h-3" />
+              <span>Save PNG</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyItinerary}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+            >
+              {copiedText ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-600" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <ClipboardList className="w-3 h-3" />
+                  <span>Copy text</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         <ol className="space-y-2.5 text-xs">
