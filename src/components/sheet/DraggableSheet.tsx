@@ -107,7 +107,7 @@ export function DraggableSheet({
           onClick={onToggleCollapse}
           aria-label="Show routes panel"
           title="Show panel"
-          className="glass-panel hidden md:flex items-center gap-2 fixed top-4 left-4 z-20 h-10 px-3.5 rounded-[12px] bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] border border-black/[0.12] ring-1 ring-inset ring-white/75 shadow-[0_10px_28px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] text-xs font-semibold text-transit-text hover:bg-white/88 transition-all duration-200 active:scale-95"
+          className="glass-pill hidden md:flex items-center gap-2 fixed top-4 left-4 z-20 h-10 px-3.5 rounded-[12px] border text-xs font-semibold text-transit-text hover:brightness-[1.03] transition-all duration-200 active:scale-95"
         >
           <PanelLeftOpen className="w-4 h-4 text-accent" aria-hidden />
           <span>Menu</span>
@@ -115,22 +115,43 @@ export function DraggableSheet({
       )}
 
       <div
-        className={`glass-panel hidden md:flex flex-col fixed top-4 left-4 bottom-4 w-[380px] z-20 bg-white/68 backdrop-blur-3xl backdrop-saturate-[180%] rounded-[20px] border border-black/[0.12] ring-1 ring-inset ring-white/80 shadow-[0_20px_50px_rgba(0,0,0,0.14),0_4px_12px_rgba(0,0,0,0.06)] overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`glass-panel hidden md:flex flex-col fixed top-4 left-4 bottom-4 w-[380px] z-20 rounded-[20px] border overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isCollapsed
             ? '-translate-x-[420px] opacity-0 pointer-events-none'
             : 'translate-x-0 opacity-100'
         }`}
       >
-        {/* Subtle frosted header with collapse button */}
+        {/* Subtle frosted header with brand mark and utility icons */}
         {onToggleCollapse && (
-          <div className="flex items-center justify-between px-4 pt-3.5 pb-2 border-b border-black/[0.06] shrink-0">
-            <div className="flex items-baseline gap-2">
-              <span className="text-[13px] font-bold tracking-[-0.02em] text-transit-text">
-                Jeeptify
+          <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-black/[0.06] shrink-0">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className="w-6 h-6 rounded-[7px] bg-gradient-to-br from-[#0A84FF] to-[#0058D0] shadow-[0_2px_6px_rgba(0,122,255,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] flex items-center justify-center shrink-0"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className="w-3.5 h-3.5 text-white"
+                >
+                  <path
+                    d="M3.5 11.5C3.5 8.5 6 8.5 8 8C10 7.5 12.5 7.5 12.5 4.5"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="3.5" cy="11.5" r="1.6" fill="currentColor" />
+                  <circle cx="12.5" cy="4.5" r="1.6" fill="currentColor" />
+                </svg>
               </span>
-              <span className="text-[11px] font-medium text-transit-secondary">
-                Iligan City
-              </span>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-[14px] font-bold tracking-[-0.025em] text-transit-text">
+                  Jeeptify
+                </span>
+                <span className="text-[11px] font-medium text-transit-secondary">
+                  Iligan
+                </span>
+              </div>
             </div>
             <div className="flex items-center gap-1">
               <InstallAppButton />
@@ -140,7 +161,7 @@ export function DraggableSheet({
                   onClick={onOpenTips}
                   aria-label="Quick tips and keyboard shortcuts"
                   title="Quick tips"
-                  className="w-7 h-7 rounded-[7px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
+                  className="w-7 h-7 rounded-[8px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
                 >
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden />
                 </button>
@@ -151,7 +172,7 @@ export function DraggableSheet({
                   onClick={onToggleLang}
                   aria-label="Toggle language between English and Bisaya"
                   title="Switch language"
-                  className="px-2 h-7 rounded-[7px] text-[11px] font-semibold bg-black/[0.05] hover:bg-black/[0.09] text-transit-text transition-colors"
+                  className="px-2 h-7 rounded-[8px] text-[11px] font-semibold bg-black/[0.05] hover:bg-black/[0.09] text-transit-text transition-colors"
                 >
                   {lang === 'en' ? 'EN' : 'Bisaya'}
                 </button>
@@ -161,7 +182,7 @@ export function DraggableSheet({
                 onClick={onToggleCollapse}
                 aria-label="Hide routes panel"
                 title="Hide panel"
-                className="w-8 h-8 rounded-[9px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
+                className="w-7 h-7 rounded-[8px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
               >
                 <PanelLeftClose className="w-4 h-4" aria-hidden />
               </button>
@@ -177,7 +198,7 @@ export function DraggableSheet({
       {/* ---- Mobile: draggable bottom sheet (< 768 px) ---- */}
       <div
         ref={sheetRef}
-        className={`glass-panel md:hidden fixed left-0 right-0 bottom-0 z-20 bg-white/74 backdrop-blur-3xl backdrop-saturate-[180%] rounded-t-[20px] shadow-sheet border-t border-black/[0.12] ring-1 ring-inset ring-white/75 flex flex-col will-change-transform${
+        className={`glass-panel md:hidden fixed left-0 right-0 bottom-0 z-20 rounded-t-[22px] border-t flex flex-col will-change-transform${
           isDragging ? '' : ' transition-transform duration-200 ease-out'
         }`}
         style={{

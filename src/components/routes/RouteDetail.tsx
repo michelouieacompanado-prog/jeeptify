@@ -153,24 +153,35 @@ export function RouteDetail({
         </div>
       </div>
 
-      {/* Route Identity Header with subtle route-color tint */}
-      <div
-        className="flex items-start gap-3 p-3 rounded-[14px] border border-black/[0.06]"
-        style={{ backgroundColor: `${route.color}12` }}
-      >
-        <Badge
-          code={route.code}
-          color={route.color}
-          size="lg"
-          className="mt-0.5 shrink-0"
+      {/* Route Identity Hero Card */}
+      <div className="glass-card relative overflow-hidden rounded-[16px] border p-3.5">
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-[3px]"
+          style={{ backgroundColor: route.color }}
         />
-        <div className="min-w-0">
-          <h2 className="text-lg font-bold tracking-[-0.02em] text-transit-text leading-snug">
-            {route.name}
-          </h2>
-          <p className="text-xs font-mono tabular-nums text-transit-secondary mt-0.5">
-            {route.lengthKm.toFixed(2)} km
-          </p>
+        <div className="flex items-start gap-3 pt-0.5">
+          <Badge
+            code={route.code}
+            color={route.color}
+            size="lg"
+            className="mt-0.5 shrink-0"
+          />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[17px] font-bold tracking-[-0.02em] text-transit-text leading-snug">
+              {route.name}
+            </h2>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums font-medium bg-black/[0.05] text-transit-secondary">
+                {route.lengthKm.toFixed(2)} km
+              </span>
+              {fareEntry && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono tabular-nums font-medium bg-black/[0.05] text-transit-secondary">
+                  {formatPeso(fareEntry.regular)} reg · {formatPeso(fareEntry.student)} disc
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -194,7 +205,7 @@ export function RouteDetail({
       )}
 
       {/* Single Flat Fare Card */}
-      <div className="rounded-[14px] bg-white/80 backdrop-blur-md border border-black/[0.08] ring-1 ring-inset ring-white/70 p-3.5 space-y-3 shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+      <div className="glass-card rounded-[15px] border p-3.5 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-transit-text">Fare</h3>
           <span className="text-[11px] font-medium text-transit-secondary bg-black/[0.04] px-2 py-0.5 rounded-full">
@@ -248,7 +259,7 @@ export function RouteDetail({
 
       {/* Compare Two Routes */}
       {onSelectCompareRoute && otherRoutes.length > 0 && (
-        <div className="rounded-[14px] bg-white/75 backdrop-blur-md border border-black/[0.08] p-3.5 space-y-3">
+        <div className="glass-card rounded-[15px] border p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="compare-route-select"

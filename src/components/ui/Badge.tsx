@@ -19,7 +19,7 @@ export function Badge({ code, color, className = '', size = 'md' }: BadgeProps) 
 
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-badge text-white select-none ${sizeClasses[size]} ${className}`}
+      className={`inline-flex items-center justify-center rounded-badge text-white select-none ring-1 ring-inset ring-white/25 shadow-[0_1px_3px_rgba(0,0,0,0.16)] ${sizeClasses[size]} ${className}`}
       style={{ backgroundColor: badgeColor }}
       aria-label={`Route ${code}`}
     >

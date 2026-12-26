@@ -201,7 +201,7 @@ export function RouteList({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search routes (e.g. 6B)..."
-            className="w-full h-11 pl-10 pr-9 rounded-[11px] bg-white/65 hover:bg-white/80 focus:bg-white/95 text-sm text-transit-text placeholder:text-transit-secondary border border-black/[0.08] shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus:border-accent/60 focus:outline-none transition-all"
+            className="glass-card w-full h-10 pl-10 pr-9 rounded-[11px] text-sm text-transit-text placeholder:text-transit-secondary border focus:border-accent/60 focus:outline-none transition-all"
             aria-label="Search jeepney routes or code"
           />
           {searchQuery && (
@@ -222,10 +222,10 @@ export function RouteList({
           disabled={isLocating}
           aria-pressed={nearbyActive}
           title="Jeepneys near me (within 300 m)"
-          className={`h-11 px-3 rounded-[11px] border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all ${
+          className={`h-10 px-3 rounded-[11px] border text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all active:scale-[0.97] ${
             nearbyActive
-              ? 'bg-accent text-white border-accent shadow-subtle'
-              : 'bg-white/75 text-transit-text border-black/[0.08] hover:bg-white'
+              ? 'bg-accent text-white border-accent shadow-[0_2px_8px_rgba(0,122,255,0.28)]'
+              : 'glass-card text-transit-text hover:border-black/[0.14]'
           }`}
         >
           <LocateFixed
@@ -257,16 +257,16 @@ export function RouteList({
         </div>
       )}
 
-      {/* Group & Favorites Filter Chips */}
+      {/* Group & Favorites Filter Chips (soft fade-out on right edge) */}
       {groups.length > 1 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pr-6 no-scrollbar mask-fade-right text-xs">
           <button
             type="button"
             onClick={() => setSelectedGroup('all')}
-            className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium ${
+            className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium active:scale-[0.97] ${
               selectedGroup === 'all'
-                ? 'bg-transit-text text-white border-transparent'
-                : 'bg-white/80 text-transit-secondary border-black/[0.08] hover:bg-white'
+                ? 'bg-transit-text text-white border-transparent shadow-subtle'
+                : 'glass-card text-transit-secondary hover:text-transit-text'
             }`}
           >
             All ({allEntries.length})
@@ -275,10 +275,10 @@ export function RouteList({
             <button
               type="button"
               onClick={() => setSelectedGroup('favorites')}
-              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium ${
+              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium active:scale-[0.97] ${
                 selectedGroup === 'favorites'
-                  ? 'bg-amber-500 text-white border-transparent'
-                  : 'bg-white/80 text-transit-secondary border-black/[0.08] hover:bg-white'
+                  ? 'bg-amber-500 text-white border-transparent shadow-subtle'
+                  : 'glass-card text-transit-secondary hover:text-transit-text'
               }`}
             >
               Starred ({favoriteCodes.length})
@@ -289,10 +289,10 @@ export function RouteList({
               type="button"
               key={group}
               onClick={() => setSelectedGroup(group)}
-              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium ${
+              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium active:scale-[0.97] ${
                 selectedGroup === group
-                  ? 'bg-transit-text text-white border-transparent'
-                  : 'bg-white/80 text-transit-secondary border-black/[0.08] hover:bg-white'
+                  ? 'bg-transit-text text-white border-transparent shadow-subtle'
+                  : 'glass-card text-transit-secondary hover:text-transit-text'
               }`}
             >
               Group {group}
@@ -344,7 +344,7 @@ export function RouteList({
               : `No routes matching "${searchQuery}".`}
           </div>
         ) : (
-          <div className="rounded-[14px] bg-white/75 backdrop-blur-md border border-black/[0.08] ring-1 ring-inset ring-white/70 divide-y divide-black/[0.06] overflow-hidden shadow-[0_2px_8px_rgba(0,0,0,0.04)]">
+          <div className="glass-card rounded-[14px] border divide-y divide-black/[0.06] overflow-hidden">
             {filteredEntries.map((entry) => {
               const upper = entry.code.toUpperCase();
               const mapped = mappedByCode.get(upper) ?? null;
