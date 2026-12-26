@@ -30,6 +30,7 @@ import {
   CornerUpRight,
   Compass,
   Home,
+  MapPin,
 } from 'lucide-react';
 
 // Local OpenFreeMap-derived styles (Light, Muted, and Apple Dark) in public/
@@ -917,24 +918,29 @@ export function MapContainer({
       {/* Awaiting pin indicator */}
       {awaitingPin && (
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20">
-          <div className="bg-blue-600 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-lg animate-bounce">
-            👆 Tap to set {awaitingPin === 'origin' ? 'starting point' : 'destination'}
+          <div className="inline-flex items-center gap-1.5 bg-accent text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-[0_8px_24px_rgba(0,122,255,0.38)] ring-1 ring-inset ring-white/25 animate-bounce">
+            <MapPin className="w-3.5 h-3.5" aria-hidden />
+            <span>
+              Tap map to set {awaitingPin === 'origin' ? 'starting point' : 'destination'}
+            </span>
           </div>
         </div>
       )}
 
-      {/* Top-left: "Fares are estimates", Live Iligan Weather, and Quick Landmark Category Pills */}
+      {/* Top-left: Single clean row of Landmark Category Pills (Desktop) + compact Mobile pills */}
       <div
         className={`absolute top-4 left-4 z-10 flex flex-col items-start gap-2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] max-w-[calc(100vw-80px)] ${
           isPanelCollapsed ? 'md:left-[112px]' : 'md:left-[408px]'
         } ${hideTopChipsOnMobile ? 'hidden md:flex' : ''}`}
       >
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* Mobile-only compact top row (Weather + Fares disclaimer) */}
+        <div className="flex md:hidden items-center gap-2 flex-wrap">
           <button
+            type="button"
             onClick={() => setShowFareNotice((v) => !v)}
             aria-expanded={showFareNotice}
             aria-label="Fare disclaimer"
-            className="glass-panel flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_6px_20px_rgba(0,0,0,0.1)] border border-black/[0.12] ring-1 ring-inset ring-white/75 text-xs font-medium text-transit-text hover:bg-white/90 transition-colors active:scale-95"
+            className="glass-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium text-transit-text transition-all active:scale-95"
           >
             <Info className="w-3.5 h-3.5 text-transit-secondary" aria-hidden />
             Fares are estimates
@@ -943,25 +949,25 @@ export function MapContainer({
           <WeatherChip onWeatherChange={onWeatherChange} />
         </div>
 
-        {/* Quick Landmark Category Filter Pills + Saved Home Shortcut */}
+        {/* Single sleek horizontal row of Quick Category Pills + Saved Home Shortcut */}
         <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
           {hasSavedHome && onTakeMeHome && (
             <button
               type="button"
               onClick={onTakeMeHome}
               title="Find jeepney home using your saved Home place"
-              className="glass-panel inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-600/90 text-white border border-emerald-500 shadow-[0_4px_14px_rgba(5,150,105,0.28)] hover:bg-emerald-600 transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white border border-emerald-500/80 shadow-[0_4px_14px_rgba(5,150,105,0.28)] hover:bg-emerald-500 transition-all active:scale-95"
             >
-              <Home className="w-3 h-3" aria-hidden />
+              <Home className="w-3.5 h-3.5" aria-hidden />
               Home
             </button>
           )}
           {([
-            { cat: 'mall', label: 'Malls', Icon: ShoppingBag, activeBg: 'bg-orange-500 text-white border-orange-500' },
-            { cat: 'school', label: 'Schools', Icon: GraduationCap, activeBg: 'bg-sky-600 text-white border-sky-600' },
-            { cat: 'hospital', label: 'Hospitals', Icon: HeartPulse, activeBg: 'bg-rose-500 text-white border-rose-500' },
-            { cat: 'civic', label: 'Civic', Icon: Landmark, activeBg: 'bg-indigo-500 text-white border-indigo-500' },
-          ] as const).map(({ cat, label, Icon, activeBg }) => {
+            { cat: 'mall', label: 'Malls', Icon: ShoppingBag, iconColor: 'text-orange-500', activeBg: 'bg-orange-500 text-white border-orange-500 shadow-[0_4px_14px_rgba(249,115,22,0.28)]' },
+            { cat: 'school', label: 'Schools', Icon: GraduationCap, iconColor: 'text-sky-600', activeBg: 'bg-sky-600 text-white border-sky-600 shadow-[0_4px_14px_rgba(2,132,199,0.28)]' },
+            { cat: 'hospital', label: 'Hospitals', Icon: HeartPulse, iconColor: 'text-rose-500', activeBg: 'bg-rose-500 text-white border-rose-500 shadow-[0_4px_14px_rgba(244,63,94,0.28)]' },
+            { cat: 'civic', label: 'Civic', Icon: Landmark, iconColor: 'text-indigo-500', activeBg: 'bg-indigo-500 text-white border-indigo-500 shadow-[0_4px_14px_rgba(99,102,241,0.28)]' },
+          ] as const).map(({ cat, label, Icon, iconColor, activeBg }) => {
             const isActive = activeCategory === cat;
             return (
               <button
@@ -969,21 +975,25 @@ export function MapContainer({
                 type="button"
                 onClick={() => setActiveCategory(isActive ? null : cat)}
                 aria-pressed={isActive}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold backdrop-blur-2xl backdrop-saturate-[180%] border shadow-[0_4px_14px_rgba(0,0,0,0.08)] transition-all active:scale-95 ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-all active:scale-95 ${
                   isActive
                     ? activeBg
-                    : 'bg-white/72 text-transit-text border-black/[0.1] ring-1 ring-inset ring-white/75 hover:bg-white/92'
+                    : 'glass-pill text-transit-text hover:brightness-[1.02]'
                 }`}
               >
-                <Icon className="w-3 h-3" aria-hidden />
+                <Icon
+                  className={`w-3.5 h-3.5 ${isActive ? 'text-white' : iconColor}`}
+                  aria-hidden
+                />
                 {label}
               </button>
             );
           })}
         </div>
 
+        {/* Mobile Fare Notice popover */}
         {showFareNotice && (
-          <div className="max-w-xs p-3.5 rounded-card bg-white/95 backdrop-blur-md shadow-float border border-black/[0.08] text-xs space-y-2">
+          <div className="md:hidden popover-enter glass-panel max-w-xs p-3.5 rounded-card border text-xs space-y-2">
             <div className="flex items-center gap-1.5 font-semibold text-transit-text">
               <AlertCircle className="w-4 h-4 text-amber-500" aria-hidden />
               Placeholder rates — not official
@@ -994,6 +1004,7 @@ export function MapContainer({
             </p>
             {onOpenAbout && (
               <button
+                type="button"
                 onClick={() => {
                   setShowFareNotice(false);
                   onOpenAbout();
@@ -1007,33 +1018,88 @@ export function MapContainer({
         )}
       </div>
 
+      {/* Desktop Bottom-Right: Apple Maps-style Weather + Fares Disclaimer above attribution */}
+      <div className="hidden md:flex flex-col items-end gap-2 fixed bottom-9 right-4 z-10">
+        {showFareNotice && (
+          <div className="popover-enter glass-panel max-w-xs p-3.5 rounded-[14px] border text-xs space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-transit-text">
+                <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" aria-hidden />
+                Placeholder rates — not official
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFareNotice(false)}
+                aria-label="Close fare disclaimer"
+                className="w-6 h-6 rounded-full flex items-center justify-center text-transit-secondary hover:bg-black/[0.06]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <p className="text-transit-secondary leading-relaxed">
+              Fare calculations use placeholder rates pending LTFRB
+              verification. Numbers shown are estimates for demonstration only.
+            </p>
+            {onOpenAbout && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowFareNotice(false);
+                  onOpenAbout();
+                }}
+                className="text-accent hover:underline font-medium"
+              >
+                About &amp; data sources →
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowFareNotice((v) => !v)}
+            aria-expanded={showFareNotice}
+            aria-label="Fare disclaimer"
+            className="glass-pill flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium text-transit-secondary hover:text-transit-text transition-all active:scale-95"
+          >
+            <Info className="w-3.5 h-3.5" aria-hidden />
+            Fares are estimates
+          </button>
+
+          <WeatherChip onWeatherChange={onWeatherChange} />
+        </div>
+      </div>
+
       {/* Top-right: Layer options, Locate me, Zoom In / Out */}
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-2.5 items-end">
         {/* Layers + Locate Me Pill */}
-        <div className="glass-panel flex flex-col bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] border border-black/[0.12] ring-1 ring-inset ring-white/75 overflow-hidden">
+        <div className="glass-pill flex flex-col rounded-[13px] border overflow-hidden">
           <button
+            type="button"
             onClick={() => setShowLayersMenu((v) => !v)}
             title="Map layers and options"
             aria-expanded={showLayersMenu}
             aria-label="Map layers and options"
-            className={`w-11 h-11 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors ${
-              showLayersMenu ? 'bg-black/5 text-accent' : 'text-transit-secondary'
+            className={`w-10 h-10 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors ${
+              showLayersMenu ? 'bg-accent/10 text-accent' : 'text-transit-secondary'
             }`}
           >
-            <Layers className="w-5 h-5" aria-hidden />
+            <Layers className="w-[18px] h-[18px]" aria-hidden />
           </button>
           <div className="h-px bg-transit-borderSubtle" />
           <button
+            type="button"
             onClick={handleLocateMe}
             disabled={isLocating}
             title="Locate me"
             aria-label="Locate me"
-            className={`w-11 h-11 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors ${
+            className={`w-10 h-10 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors ${
               isLocating ? 'animate-pulse' : ''
             }`}
           >
             <Navigation
-              className={`w-5 h-5 ${
+              className={`w-[18px] h-[18px] ${
                 isLocating ? 'text-accent' : 'text-transit-secondary'
               }`}
               aria-hidden
@@ -1042,23 +1108,25 @@ export function MapContainer({
         </div>
 
         {/* Zoom In / Out Pill */}
-        <div className="glass-panel flex flex-col bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] rounded-[12px] shadow-[0_10px_28px_rgba(0,0,0,0.12),0_2px_6px_rgba(0,0,0,0.06)] border border-black/[0.12] ring-1 ring-inset ring-white/75 overflow-hidden">
+        <div className="glass-pill flex flex-col rounded-[13px] border overflow-hidden">
           <button
+            type="button"
             onClick={handleZoomIn}
             title="Zoom in"
             aria-label="Zoom in"
-            className="w-11 h-11 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors text-transit-secondary"
+            className="w-10 h-10 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors text-transit-secondary"
           >
-            <Plus className="w-5 h-5" aria-hidden />
+            <Plus className="w-[18px] h-[18px]" aria-hidden />
           </button>
           <div className="h-px bg-transit-borderSubtle" />
           <button
+            type="button"
             onClick={handleZoomOut}
             title="Zoom out"
             aria-label="Zoom out"
-            className="w-11 h-11 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors text-transit-secondary"
+            className="w-10 h-10 flex items-center justify-center hover:bg-black/5 active:bg-black/10 transition-colors text-transit-secondary"
           >
-            <Minus className="w-5 h-5" aria-hidden />
+            <Minus className="w-[18px] h-[18px]" aria-hidden />
           </button>
         </div>
 
@@ -1069,78 +1137,150 @@ export function MapContainer({
             onClick={handleResetView}
             title="Reset map to Iligan City center"
             aria-label="Reset map to Iligan City center"
-            className="glass-panel w-11 h-11 rounded-[12px] bg-white/72 backdrop-blur-2xl backdrop-saturate-[180%] shadow-[0_10px_28px_rgba(0,0,0,0.12)] border border-black/[0.12] ring-1 ring-inset ring-white/75 flex items-center justify-center text-accent hover:bg-white/90 active:scale-95 transition-all"
+            className="popover-enter glass-pill w-10 h-10 rounded-[13px] border flex items-center justify-center text-accent hover:brightness-[1.03] active:scale-95 transition-all"
           >
-            <Compass className="w-5 h-5" aria-hidden />
+            <Compass className="w-[18px] h-[18px]" aria-hidden />
           </button>
         )}
 
-        {/* Layers Popover Menu */}
+        {/* Layers Popover Menu (Visual Map Style Swatches + iOS Switches) */}
         {showLayersMenu && (
-          <div className="glass-panel w-60 p-3.5 rounded-card bg-white/95 backdrop-blur-md shadow-float border border-black/[0.08] text-xs space-y-3">
-            <div className="font-semibold text-transit-text">Map Style</div>
-            <div className="grid grid-cols-3 gap-1.5">
+          <div className="popover-enter glass-panel w-64 p-3.5 rounded-[16px] border text-xs space-y-3.5">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-transit-text text-[13px]">
+                Map Style
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowLayersMenu(false)}
+                aria-label="Close map layers menu"
+                className="w-6 h-6 rounded-full flex items-center justify-center text-transit-secondary hover:bg-black/[0.06]"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
               {([
-                { mode: 'light', label: 'Light' },
-                { mode: 'muted', label: 'Muted' },
-                { mode: 'dark', label: 'Dark' },
-              ] as const).map(({ mode, label }) => (
-                <button
-                  key={mode}
-                  onClick={() => switchMapStyle(mode)}
-                  className={`py-2 px-2 rounded-control border text-center font-medium transition-colors ${
-                    styleMode === mode
-                      ? 'bg-accent text-white border-accent'
-                      : 'bg-white text-transit-text border-black/[0.08] hover:bg-black/[0.03]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+                {
+                  mode: 'light',
+                  label: 'Light',
+                  land: '#F3F1EC',
+                  water: '#B6DCF2',
+                  park: '#D6EBBF',
+                  road: '#F4C26B',
+                  minor: '#FFFFFF',
+                },
+                {
+                  mode: 'muted',
+                  label: 'Muted',
+                  land: '#EFEFEF',
+                  water: '#D5E1E8',
+                  park: '#DCE6D8',
+                  road: '#D5CFC3',
+                  minor: '#FAFAFA',
+                },
+                {
+                  mode: 'dark',
+                  label: 'Dark',
+                  land: '#1F242D',
+                  water: '#15273B',
+                  park: '#213429',
+                  road: '#9C7B41',
+                  minor: '#303846',
+                },
+              ] as const).map(({ mode, label, land, water, park, road, minor }) => {
+                const selected = styleMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => switchMapStyle(mode)}
+                    aria-pressed={selected}
+                    className="flex flex-col items-center gap-1.5 group"
+                  >
+                    <div
+                      className={`w-full h-11 rounded-[10px] overflow-hidden border transition-all ${
+                        selected
+                          ? 'ring-2 ring-accent ring-offset-1 ring-offset-transparent border-accent'
+                          : 'border-black/[0.12] opacity-85 group-hover:opacity-100'
+                      }`}
+                    >
+                      <svg
+                        viewBox="0 0 64 44"
+                        className="w-full h-full block"
+                        aria-hidden
+                      >
+                        <rect width="64" height="44" fill={land} />
+                        <path d="M0 0 H18 Q22 18 14 44 H0 Z" fill={water} />
+                        <rect x="38" y="6" width="18" height="12" rx="3" fill={park} />
+                        <path d="M18 14 H64 M26 26 H64 M34 0 V44" stroke={minor} strokeWidth="2.2" />
+                        <path d="M22 0 Q30 22 28 44" stroke={road} strokeWidth="3.2" fill="none" />
+                      </svg>
+                    </div>
+                    <span
+                      className={`text-[11px] font-semibold transition-colors ${
+                        selected ? 'text-accent' : 'text-transit-secondary'
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="h-px bg-transit-borderSubtle" />
 
-            <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span className="font-medium text-transit-text">
-                Show landmarks
-              </span>
-              <input
-                type="checkbox"
-                checked={showLandmarks}
-                onChange={(e) => setShowLandmarks(e.target.checked)}
-                className="w-4 h-4 accent-[#007AFF] rounded cursor-pointer"
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span className="font-medium text-transit-text">
-                Show transfer spots
-              </span>
-              <input
-                type="checkbox"
-                checked={showTransferSpots}
-                onChange={(e) => setShowTransferSpots(e.target.checked)}
-                className="w-4 h-4 accent-[#007AFF] rounded cursor-pointer"
-              />
-            </label>
-
-            <label className="flex items-center justify-between gap-2 cursor-pointer">
-              <span className="font-medium text-transit-text">
-                Show all routes
-              </span>
-              <input
-                type="checkbox"
-                checked={showAllRoutes}
-                onChange={(e) => setShowAllRoutes(e.target.checked)}
-                className="w-4 h-4 accent-[#007AFF] rounded cursor-pointer"
-              />
-            </label>
+            <div className="space-y-2.5">
+              {([
+                {
+                  label: 'Show landmarks',
+                  checked: showLandmarks,
+                  onToggle: () => setShowLandmarks((v) => !v),
+                },
+                {
+                  label: 'Show transfer spots',
+                  checked: showTransferSpots,
+                  onToggle: () => setShowTransferSpots((v) => !v),
+                },
+                {
+                  label: 'Show all routes',
+                  checked: showAllRoutes,
+                  onToggle: () => setShowAllRoutes((v) => !v),
+                },
+              ] as const).map(({ label, checked, onToggle }) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="switch"
+                  aria-checked={checked}
+                  onClick={onToggle}
+                  className="w-full flex items-center justify-between gap-2 text-left py-0.5 group"
+                >
+                  <span className="font-medium text-transit-text group-hover:text-accent transition-colors">
+                    {label}
+                  </span>
+                  <span
+                    aria-hidden
+                    className={`relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors duration-200 ${
+                      checked ? 'bg-accent' : 'bg-black/[0.16]'
+                    }`}
+                  >
+                    <span
+                      className={`switch-thumb inline-block h-[18px] w-[18px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ${
+                        checked ? 'translate-x-[18px]' : 'translate-x-[2px]'
+                      }`}
+                    />
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
         {locationError && (
-          <div className="max-w-[220px] p-2.5 rounded-control bg-red-50 text-red-800 border border-red-200 text-xs shadow-float">
+          <div className="popover-enter max-w-[220px] p-2.5 rounded-control bg-red-50 text-red-800 border border-red-200 text-xs shadow-float">
             {locationError}
           </div>
         )}
@@ -1155,7 +1295,7 @@ export function MapContainer({
         );
         return (
           <div
-            className={`fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-black/[0.12] ring-1 ring-inset ring-white/75 shadow-[0_12px_32px_rgba(0,0,0,0.16)] p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+            className={`popover-enter glass-panel fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
               isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
             }`}
           >
@@ -1185,7 +1325,7 @@ export function MapContainer({
                   onRouteToLandmark(selectedLandmark);
                   setSelectedLandmark(null);
                 }}
-                className="w-full min-h-[38px] rounded-[10px] bg-accent text-white font-semibold flex items-center justify-center gap-1.5 hover:bg-accent-hover transition-colors shadow-subtle"
+                className="w-full min-h-[38px] rounded-[10px] bg-accent text-white font-semibold flex items-center justify-center gap-1.5 hover:bg-accent-hover transition-colors shadow-subtle active:scale-[0.98]"
               >
                 <CornerUpRight className="w-3.5 h-3.5" />
                 Set as destination
@@ -1197,7 +1337,7 @@ export function MapContainer({
                 <span className="text-[11px] font-medium text-transit-secondary">
                   Jeepneys passing nearby ({nearbyToLandmark.length})
                 </span>
-                <div className="rounded-[12px] bg-white/85 border border-black/[0.07] divide-y divide-black/[0.06] max-h-36 overflow-y-auto apple-scrollbar">
+                <div className="glass-card rounded-[12px] border divide-y divide-black/[0.06] max-h-36 overflow-y-auto apple-scrollbar">
                   {nearbyToLandmark.map((m) => (
                     <button
                       key={m.route.code}
@@ -1237,7 +1377,7 @@ export function MapContainer({
       {/* "Where Can I Transfer?" Popover Card */}
       {activeTransferSpot && selectedRoute && !awaitingPin && (
         <div
-          className={`fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-black/[0.12] ring-1 ring-inset ring-white/75 shadow-[0_12px_32px_rgba(0,0,0,0.16)] p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+          className={`popover-enter glass-panel fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
             isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
           }`}
         >
@@ -1261,7 +1401,7 @@ export function MapContainer({
             </button>
           </div>
 
-          <div className="rounded-[12px] bg-white/85 border border-black/[0.07] divide-y divide-black/[0.06] max-h-44 overflow-y-auto apple-scrollbar">
+          <div className="glass-card rounded-[12px] border divide-y divide-black/[0.06] max-h-44 overflow-y-auto apple-scrollbar">
             {activeTransferSpot.connections.map((conn) => (
               <button
                 key={conn.route.code}
@@ -1294,7 +1434,7 @@ export function MapContainer({
       {/* Tap-on-Map "What Passes Here?" Transfer Explorer Card */}
       {inspectMatches !== null && inspectCoord && !awaitingPin && (
         <div
-          className={`fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] bg-white/88 backdrop-blur-2xl backdrop-saturate-[180%] border border-black/[0.12] ring-1 ring-inset ring-white/75 shadow-[0_12px_32px_rgba(0,0,0,0.16)] p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+          className={`popover-enter glass-panel fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
             isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
           }`}
         >
@@ -1326,7 +1466,7 @@ export function MapContainer({
               No mapped jeepney route passes within {NEARBY_RADIUS_M} m of this spot.
             </p>
           ) : (
-            <div className="rounded-[12px] bg-white/85 border border-black/[0.07] divide-y divide-black/[0.06] max-h-44 overflow-y-auto apple-scrollbar">
+            <div className="glass-card rounded-[12px] border divide-y divide-black/[0.06] max-h-44 overflow-y-auto apple-scrollbar">
               {inspectMatches.map((m) => (
                 <button
                   key={m.route.code}
