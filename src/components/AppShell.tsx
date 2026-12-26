@@ -8,6 +8,7 @@ import { RouteList } from '@/components/routes/RouteList';
 import { RouteDetail } from '@/components/routes/RouteDetail';
 import { AboutModal } from '@/components/about/AboutModal';
 import { ReportIssueModal } from '@/components/about/ReportIssueModal';
+import { QuickTipsModal } from '@/components/about/QuickTipsModal';
 import { FareTableModal } from '@/components/routes/FareTableModal';
 import { CommuteStatsModal } from '@/components/search/CommuteStatsModal';
 import { QrShareModal } from '@/components/ui/QrShareModal';
@@ -23,6 +24,8 @@ import {
   TripResult,
   SearchStatus,
   PassengerType,
+  TripSortMode,
+  ORIGIN_DEST_WALK_M,
 } from '@/lib/find-rides';
 import {
   loadFavoriteRouteCodes,
@@ -69,6 +72,7 @@ export function AppShell({
   // ── Route-browse state ────────────────────────────────────────────────
   const [selectedRoute, setSelectedRoute] = useState<Route | null>(initialSelected);
   const [compareRoute, setCompareRoute] = useState<Route | null>(null);
+  const [hoveredRoute, setHoveredRoute] = useState<Route | null>(null);
   const [snap, setSnap] = useState<SnapHeight>('half');
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
@@ -76,6 +80,7 @@ export function AppShell({
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [reportRouteCode, setReportRouteCode] = useState<string | null>(null);
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isTipsOpen, setIsTipsOpen] = useState(false);
   const [qrModal, setQrModal] = useState<{ title: string; url: string } | null>(null);
   const [mapStyleMode, setMapStyleMode] = useState<'light' | 'muted' | 'dark'>('light');
   const [weatherInfo, setWeatherInfo] = useState<WeatherInfo | null>(null);
@@ -88,6 +93,8 @@ export function AppShell({
   const [originLabel, setOriginLabel] = useState<string | null>(null);
   const [destinationLabel, setDestinationLabel] = useState<string | null>(null);
   const [passengerType, setPassengerType] = useState<PassengerType>('regular');
+  const [maxWalkMeters, setMaxWalkMeters] = useState<number>(ORIGIN_DEST_WALK_M);
+  const [sortBy, setSortBy] = useState<TripSortMode>('transfers');
   const [awaitingPin, setAwaitingPin] = useState<'origin' | 'destination' | null>(null);
 
   const [tripStatus, setTripStatus] = useState<SearchStatus>('ok');
@@ -221,6 +228,7 @@ export function AppShell({
         setIsPanelCollapsed((v) => !v);
       } else if (e.key === 'Escape') {
         if (qrModal) setQrModal(null);
+        else if (isTipsOpen) setIsTipsOpen(false);
         else if (isReportOpen) setIsReportOpen(false);
         else if (isStatsOpen) setIsStatsOpen(false);
         else if (isFareTableOpen) setIsFareTableOpen(false);
@@ -234,6 +242,7 @@ export function AppShell({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     qrModal,
+    isTipsOpen,
     isReportOpen,
     isStatsOpen,
     isFareTableOpen,
@@ -260,6 +269,9 @@ export function AppShell({
       setTimeout(() => {
         const res = findTrips(origin, destination, initialRoutes, {
           passengerType: pax,
+          originDestWalkM: maxWalkMeters,
+          transferWalkM: Math.max(400, maxWalkMeters),
+          sortBy,
         });
         clearTimeout(spinnerTimer);
         setIsSearching(false);
@@ -290,7 +302,7 @@ export function AppShell({
         }
       }, 0);
     },
-    [initialRoutes]
+    [initialRoutes, maxWalkMeters, sortBy]
   );
 
   const handleSearch = useCallback(
@@ -395,6 +407,65 @@ export function AppShell({
     }
   }, []);
 
+  const handleReturnTrip = useCallback(() => {
+    if (!originPin || !destinationPin) return;
+    const nextOrigin = destinationPin;
+    const nextDest = originPin;
+    const nextOriginLabel = destinationLabel;
+    const nextDestLabel = originLabel;
+    setOriginPin(nextOrigin);
+    setDestinationPin(nextDest);
+    setOriginLabel(nextOriginLabel);
+    setDestinationLabel(nextDestLabel);
+    runSearch(nextOrigin, nextDest, passengerType, {
+      oLabel: nextOriginLabel,
+      dLabel: nextDestLabel,
+    });
+  }, [
+    originPin,
+    destinationPin,
+    originLabel,
+    destinationLabel,
+    passengerType,
+    runSearch,
+  ]);
+
+  const savedHome = savedPlaces.find((p) => p.slot === 'home') ?? null;
+
+  const handleTakeMeHome = useCallback(() => {
+    if (!savedHome) return;
+    setActiveTab('trip');
+    setSelectedRoute(null);
+    setCompareRoute(null);
+    setDestinationPin(savedHome.coordinates);
+    setDestinationLabel(savedHome.label);
+    setIsPanelCollapsed(false);
+    setSnap('half');
+
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const cur: LngLat = [pos.coords.longitude, pos.coords.latitude];
+          setOriginPin(cur);
+          setOriginLabel('My location');
+          runSearch(cur, savedHome.coordinates, passengerType, {
+            oLabel: 'My location',
+            dLabel: savedHome.label,
+          });
+        },
+        () => {
+          // If GPS denied/unavailable, open Find jeepney with Home ready as destination
+          setTripSearched(false);
+          setViewingTripDetail(false);
+        },
+        { timeout: 6000, enableHighAccuracy: true }
+      );
+    } else {
+      setTripSearched(false);
+      setViewingTripDetail(false);
+    }
+  }, [savedHome, passengerType, runSearch]);
+
   // ── Render ────────────────────────────────────────────────────────────
   return (
     <main
@@ -407,6 +478,7 @@ export function AppShell({
         routes={initialRoutes}
         selectedRoute={activeTab === 'routes' ? selectedRoute : null}
         compareRoute={activeTab === 'routes' ? compareRoute : null}
+        hoveredRoute={activeTab === 'routes' && !selectedRoute ? hoveredRoute : null}
         onSelectRoute={handleSelectRoute}
         onOpenAbout={() => setIsAboutOpen(true)}
         awaitingPin={activeTab === 'trip' ? awaitingPin : null}
@@ -416,6 +488,8 @@ export function AppShell({
         destinationPin={activeTab === 'trip' ? destinationPin : null}
         isPanelCollapsed={isPanelCollapsed}
         hideTopChipsOnMobile={snap === 'full'}
+        hasSavedHome={Boolean(savedHome)}
+        onTakeMeHome={handleTakeMeHome}
         onRouteToLandmark={handleRouteToLandmark}
         onStyleModeChange={setMapStyleMode}
         onWeatherChange={setWeatherInfo}
@@ -429,6 +503,7 @@ export function AppShell({
         onToggleCollapse={() => setIsPanelCollapsed((v) => !v)}
         lang={lang}
         onToggleLang={handleToggleLang}
+        onOpenTips={() => setIsTipsOpen(true)}
       >
         {/* iOS-style Segmented Control */}
         <div className="px-1 pt-1 pb-2">
@@ -484,6 +559,7 @@ export function AppShell({
                 favoriteCodes={favoriteCodes}
                 onToggleFavorite={handleToggleFavorite}
                 onSelectRoute={handleSelectRoute}
+                onHoverRoute={setHoveredRoute}
                 onOpenAbout={() => setIsAboutOpen(true)}
                 onOpenFareTable={() => setIsFareTableOpen(true)}
                 fareTableLabel={strings.fareTable}
@@ -499,6 +575,7 @@ export function AppShell({
                 destinationLabel={destinationLabel}
                 lang={lang}
                 onOpenQr={handleOpenQr}
+                onReturnTrip={handleReturnTrip}
                 onBack={() => setViewingTripDetail(false)}
               />
             ) : (
@@ -521,6 +598,10 @@ export function AppShell({
               destinationLabel={destinationLabel}
               passengerType={passengerType}
               onChangePassengerType={setPassengerType}
+              maxWalkMeters={maxWalkMeters}
+              onChangeMaxWalkMeters={setMaxWalkMeters}
+              sortBy={sortBy}
+              onChangeSortBy={setSortBy}
               onSetOrigin={handleSetOrigin}
               onSetDestination={handleSetDestination}
               onSwap={handleSwapOriginDest}
@@ -580,6 +661,12 @@ export function AppShell({
         onClose={() => setQrModal(null)}
         title={qrModal?.title ?? 'Share Jeeptify'}
         url={qrModal?.url ?? ''}
+      />
+
+      {/* Quick Tips & Keyboard Shortcuts Modal */}
+      <QuickTipsModal
+        isOpen={isTipsOpen}
+        onClose={() => setIsTipsOpen(false)}
       />
     </main>
   );
