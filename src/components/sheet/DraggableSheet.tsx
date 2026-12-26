@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, HelpCircle } from 'lucide-react';
 import { Language } from '@/lib/i18n';
 import { InstallAppButton } from '@/components/InstallAppButton';
 
@@ -15,6 +15,7 @@ interface DraggableSheetProps {
   onToggleCollapse?: () => void;
   lang?: Language;
   onToggleLang?: () => void;
+  onOpenTips?: () => void;
 }
 
 function getSnapTranslateY(snapState: SnapHeight, windowHeight: number): number {
@@ -33,6 +34,7 @@ export function DraggableSheet({
   onToggleCollapse,
   lang = 'en',
   onToggleLang,
+  onOpenTips,
 }: DraggableSheetProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragY, setDragY] = useState<number | null>(null);
@@ -132,6 +134,17 @@ export function DraggableSheet({
             </div>
             <div className="flex items-center gap-1">
               <InstallAppButton />
+              {onOpenTips && (
+                <button
+                  type="button"
+                  onClick={onOpenTips}
+                  aria-label="Quick tips and keyboard shortcuts"
+                  title="Quick tips"
+                  className="w-7 h-7 rounded-[7px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" aria-hidden />
+                </button>
+              )}
               {onToggleLang && (
                 <button
                   type="button"
