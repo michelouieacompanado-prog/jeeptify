@@ -106,7 +106,7 @@ export function RouteDetail({
             <button
               type="button"
               onClick={onToggleFavorite}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors text-transit-secondary hover:text-amber-500"
+              className="glass-card inline-flex items-center justify-center w-9 h-9 rounded-control border transition-colors text-transit-text hover:text-amber-500"
               aria-label={
                 isFavorite
                   ? `Remove ${route.code} from favorites`
@@ -125,7 +125,7 @@ export function RouteDetail({
             <button
               type="button"
               onClick={() => onOpenQr(`(${route.code}) ${route.name}`)}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors text-transit-secondary hover:text-transit-text"
+              className="glass-card inline-flex items-center justify-center w-9 h-9 rounded-control border transition-colors text-transit-text hover:text-accent"
               aria-label="Show QR code for route"
               title="QR code"
             >
@@ -135,7 +135,7 @@ export function RouteDetail({
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-transit-secondary hover:text-transit-text px-2.5 py-1.5 rounded-control bg-black/[0.05] hover:bg-black/[0.08] transition-colors min-h-[36px]"
+            className="glass-card inline-flex items-center gap-1.5 text-xs font-semibold text-transit-text hover:text-accent px-2.5 py-1.5 rounded-control border transition-colors min-h-[36px]"
             aria-label="Share route link"
           >
             {copied ? (

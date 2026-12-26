@@ -508,7 +508,7 @@ export function AppShell({
         {/* iOS-style Segmented Control */}
         <div className="px-1 pt-1 pb-2">
           <div
-            className="grid grid-cols-2 p-1 rounded-[10px] bg-black/[0.06]"
+            className="grid grid-cols-2 p-1 rounded-[11px] bg-black/[0.08] border border-black/[0.06]"
             role="tablist"
             aria-label="App mode"
           >
@@ -699,7 +699,7 @@ function TabButton({
       onClick={onClick}
       className={`min-h-[36px] py-1.5 text-xs font-semibold rounded-[8px] transition-all duration-150 ${
         active
-          ? 'segment-active bg-white text-transit-text shadow-subtle'
+          ? 'segment-active bg-white text-transit-text shadow-[0_2px_6px_rgba(0,0,0,0.12)]'
           : 'text-transit-secondary hover:text-transit-text'
       }`}
     >

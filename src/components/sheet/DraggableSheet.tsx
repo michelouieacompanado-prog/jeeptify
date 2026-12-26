@@ -121,13 +121,13 @@ export function DraggableSheet({
             : 'translate-x-0 opacity-100'
         }`}
       >
-        {/* Subtle frosted header with brand mark and utility icons */}
+        {/* Subtle frosted header with brand mark and crisp utility buttons */}
         {onToggleCollapse && (
-          <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 border-b border-black/[0.06] shrink-0">
+          <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5 bg-white/45 border-b border-black/[0.08] shrink-0">
             <div className="flex items-center gap-2">
               <span
                 aria-hidden
-                className="w-6 h-6 rounded-[7px] bg-gradient-to-br from-[#0A84FF] to-[#0058D0] shadow-[0_2px_6px_rgba(0,122,255,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] flex items-center justify-center shrink-0"
+                className="w-6 h-6 rounded-[7px] bg-gradient-to-br from-[#0A84FF] to-[#0058D0] shadow-[0_2px_6px_rgba(0,122,255,0.32),inset_0_1px_0_rgba(255,255,255,0.35)] flex items-center justify-center shrink-0"
               >
                 <svg
                   viewBox="0 0 16 16"
@@ -148,12 +148,12 @@ export function DraggableSheet({
                 <span className="text-[14px] font-bold tracking-[-0.025em] text-transit-text">
                   Jeeptify
                 </span>
-                <span className="text-[11px] font-medium text-transit-secondary">
+                <span className="text-[11px] font-semibold text-transit-secondary">
                   Iligan
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <InstallAppButton />
               {onOpenTips && (
                 <button
@@ -161,7 +161,7 @@ export function DraggableSheet({
                   onClick={onOpenTips}
                   aria-label="Quick tips and keyboard shortcuts"
                   title="Quick tips"
-                  className="w-7 h-7 rounded-[8px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
+                  className="glass-card w-7 h-7 rounded-[8px] border flex items-center justify-center text-transit-text hover:text-accent transition-colors"
                 >
                   <HelpCircle className="w-3.5 h-3.5" aria-hidden />
                 </button>
@@ -172,7 +172,7 @@ export function DraggableSheet({
                   onClick={onToggleLang}
                   aria-label="Toggle language between English and Bisaya"
                   title="Switch language"
-                  className="px-2 h-7 rounded-[8px] text-[11px] font-semibold bg-black/[0.05] hover:bg-black/[0.09] text-transit-text transition-colors"
+                  className="glass-card px-2 h-7 rounded-[8px] border text-[11px] font-semibold text-transit-text hover:text-accent transition-colors"
                 >
                   {lang === 'en' ? 'EN' : 'Bisaya'}
                 </button>
@@ -182,7 +182,7 @@ export function DraggableSheet({
                 onClick={onToggleCollapse}
                 aria-label="Hide routes panel"
                 title="Hide panel"
-                className="w-7 h-7 rounded-[8px] flex items-center justify-center text-transit-secondary hover:text-transit-text hover:bg-black/[0.06] transition-colors"
+                className="glass-card w-7 h-7 rounded-[8px] border flex items-center justify-center text-transit-text hover:text-accent transition-colors"
               >
                 <PanelLeftClose className="w-4 h-4" aria-hidden />
               </button>

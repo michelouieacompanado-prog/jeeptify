@@ -263,10 +263,10 @@ export function RouteList({
           <button
             type="button"
             onClick={() => setSelectedGroup('all')}
-            className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium active:scale-[0.97] ${
+            className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-semibold active:scale-[0.97] ${
               selectedGroup === 'all'
                 ? 'bg-transit-text text-white border-transparent shadow-subtle'
-                : 'glass-card text-transit-secondary hover:text-transit-text'
+                : 'glass-card text-transit-text hover:border-black/[0.18]'
             }`}
           >
             All ({allEntries.length})
@@ -275,10 +275,10 @@ export function RouteList({
             <button
               type="button"
               onClick={() => setSelectedGroup('favorites')}
-              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium active:scale-[0.97] ${
+              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-semibold active:scale-[0.97] ${
                 selectedGroup === 'favorites'
                   ? 'bg-amber-500 text-white border-transparent shadow-subtle'
-                  : 'glass-card text-transit-secondary hover:text-transit-text'
+                  : 'glass-card text-transit-text hover:border-black/[0.18]'
               }`}
             >
               Starred ({favoriteCodes.length})
@@ -289,10 +289,10 @@ export function RouteList({
               type="button"
               key={group}
               onClick={() => setSelectedGroup(group)}
-              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-medium active:scale-[0.97] ${
+              className={`px-3 py-1.5 rounded-full border transition-all shrink-0 font-semibold active:scale-[0.97] ${
                 selectedGroup === group
                   ? 'bg-transit-text text-white border-transparent shadow-subtle'
-                  : 'glass-card text-transit-secondary hover:text-transit-text'
+                  : 'glass-card text-transit-text hover:border-black/[0.18]'
               }`}
             >
               Group {group}
@@ -379,7 +379,7 @@ export function RouteList({
       </div>
 
       {/* Footer indicator */}
-      <div className="pt-3 border-t border-black/[0.06] flex items-center justify-between gap-2 text-xs text-transit-secondary">
+      <div className="pt-2.5 border-t border-black/[0.08] flex items-center justify-between gap-2 text-xs font-medium text-transit-secondary">
         <span>
           Mapped: {routes.length}/{allEntries.length}
         </span>
