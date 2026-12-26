@@ -13,6 +13,7 @@ interface RouteListProps {
   favoriteCodes: string[];
   onToggleFavorite: (code: string) => void;
   onSelectRoute: (route: Route | null) => void;
+  onHoverRoute?: (route: Route | null) => void;
   onOpenAbout?: () => void;
   onOpenFareTable?: () => void;
   fareTableLabel?: string;
@@ -31,6 +32,7 @@ export function RouteList({
   favoriteCodes,
   onToggleFavorite,
   onSelectRoute,
+  onHoverRoute,
   onOpenAbout,
   onOpenFareTable,
   fareTableLabel = 'Fare table',
@@ -357,6 +359,7 @@ export function RouteList({
                   onToggleFavorite={
                     mapped ? () => onToggleFavorite(mapped.code) : undefined
                   }
+                  onHover={onHoverRoute}
                   onSelect={() => {
                     if (!mapped) {
                       onSelectRoute(null);

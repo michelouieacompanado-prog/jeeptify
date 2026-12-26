@@ -29,6 +29,7 @@ import {
   Landmark,
   CornerUpRight,
   Compass,
+  Home,
 } from 'lucide-react';
 
 // Local OpenFreeMap-derived styles (Light, Muted, and Apple Dark) in public/
@@ -45,6 +46,7 @@ interface MapContainerProps {
   routes: Route[];
   selectedRoute: Route | null;
   compareRoute?: Route | null;
+  hoveredRoute?: Route | null;
   onSelectRoute: (route: Route | null) => void;
   onOpenAbout?: () => void;
   /** Trip mode: map click drops an origin or destination pin */
@@ -56,6 +58,8 @@ interface MapContainerProps {
   destinationPin?: LngLat | null;
   isPanelCollapsed?: boolean;
   hideTopChipsOnMobile?: boolean;
+  hasSavedHome?: boolean;
+  onTakeMeHome?: () => void;
   onRouteToLandmark?: (landmark: LocalLandmark) => void;
   onStyleModeChange?: (mode: 'light' | 'muted' | 'dark') => void;
   onWeatherChange?: (info: WeatherInfo) => void;
@@ -65,6 +69,7 @@ export function MapContainer({
   routes,
   selectedRoute,
   compareRoute = null,
+  hoveredRoute = null,
   onSelectRoute,
   onOpenAbout,
   awaitingPin,
@@ -74,6 +79,8 @@ export function MapContainer({
   destinationPin,
   isPanelCollapsed = false,
   hideTopChipsOnMobile = false,
+  hasSavedHome = false,
+  onTakeMeHome,
   onRouteToLandmark,
   onStyleModeChange,
   onWeatherChange,
@@ -127,7 +134,8 @@ export function MapContainer({
       theRoutes: Route[],
       theSelected: Route | null,
       theCompare: Route | null,
-      showAll: boolean
+      showAll: boolean,
+      theHovered: Route | null = null
     ) => {
       if (!styleReadyRef.current) return;
 
@@ -139,13 +147,19 @@ export function MapContainer({
         const color = route.color || getRouteColor(route.code);
         const isSelected = theSelected ? theSelected.code === route.code : false;
         const isCompared = theCompare ? theCompare.code === route.code : false;
+        const isHoveredPreview =
+          !theSelected && !showAll && theHovered
+            ? theHovered.code === route.code
+            : false;
 
         // Draw only the selected route (and compared route if comparing), never faded lines.
-        // When nothing is selected, routes remain hidden unless "Show all routes" is enabled.
-        const isVisible = theSelected ? isSelected || isCompared : showAll;
+        // When nothing is selected, allow subtle hover preview or "Show all routes".
+        const isVisible = theSelected
+          ? isSelected || isCompared
+          : showAll || isHoveredPreview;
         const visibility = isVisible ? 'visible' : 'none';
 
-        const lineOpacity = isSelected || isCompared ? 1.0 : 0.9;
+        const lineOpacity = isSelected || isCompared ? 1.0 : isHoveredPreview ? 0.65 : 0.9;
         const lineWidth = LINE_WIDTH;
 
         const segments =
@@ -551,7 +565,8 @@ export function MapContainer({
         routes,
         selectedRoute,
         compareRoute,
-        tripResult ? false : showAllRoutes
+        tripResult ? false : showAllRoutes,
+        tripResult ? null : hoveredRoute
       );
     } else {
       map.once('style.load', () =>
@@ -560,7 +575,8 @@ export function MapContainer({
           routes,
           selectedRoute,
           compareRoute,
-          tripResult ? false : showAllRoutes
+          tripResult ? false : showAllRoutes,
+          tripResult ? null : hoveredRoute
         )
       );
     }
@@ -589,7 +605,7 @@ export function MapContainer({
         maxZoom: 15.5,
       });
     }
-  }, [routes, selectedRoute, compareRoute, showAllRoutes, tripResult, styleVersion, renderRouteLayers]);
+  }, [routes, selectedRoute, compareRoute, hoveredRoute, showAllRoutes, tripResult, styleVersion, renderRouteLayers]);
 
   // Trip layers: ride highlight + dashed walk lines
   useEffect(() => {
@@ -927,8 +943,19 @@ export function MapContainer({
           <WeatherChip onWeatherChange={onWeatherChange} />
         </div>
 
-        {/* Quick Landmark Category Filter Pills (DavaoGo-inspired, Apple glass styled) */}
+        {/* Quick Landmark Category Filter Pills + Saved Home Shortcut */}
         <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
+          {hasSavedHome && onTakeMeHome && (
+            <button
+              type="button"
+              onClick={onTakeMeHome}
+              title="Find jeepney home using your saved Home place"
+              className="glass-panel inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-600/90 text-white border border-emerald-500 shadow-[0_4px_14px_rgba(5,150,105,0.28)] hover:bg-emerald-600 transition-all active:scale-95"
+            >
+              <Home className="w-3 h-3" aria-hidden />
+              Home
+            </button>
+          )}
           {([
             { cat: 'mall', label: 'Malls', Icon: ShoppingBag, activeBg: 'bg-orange-500 text-white border-orange-500' },
             { cat: 'school', label: 'Schools', Icon: GraduationCap, activeBg: 'bg-sky-600 text-white border-sky-600' },

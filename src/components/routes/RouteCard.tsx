@@ -11,6 +11,7 @@ interface RouteCardProps {
   isFavorite?: boolean;
   distanceMeters?: number;
   onToggleFavorite?: () => void;
+  onHover?: (route: Route | null) => void;
   onSelect: () => void;
 }
 
@@ -21,6 +22,7 @@ export function RouteCard({
   isFavorite = false,
   distanceMeters,
   onToggleFavorite,
+  onHover,
   onSelect,
 }: RouteCardProps) {
   const isMapped = Boolean(mappedRoute);
@@ -30,6 +32,8 @@ export function RouteCard({
 
   return (
     <div
+      onMouseEnter={() => mappedRoute && onHover?.(mappedRoute)}
+      onMouseLeave={() => onHover?.(null)}
       className={`flex items-center transition-colors duration-150 ${
         !isMapped
           ? 'opacity-60 bg-black/[0.015]'
