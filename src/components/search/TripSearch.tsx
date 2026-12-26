@@ -3,7 +3,7 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { LngLat } from '@/lib/types';
 import { APP_CONFIG } from '@/lib/config';
-import { PassengerType } from '@/lib/find-rides';
+import { PassengerType, TripSortMode } from '@/lib/find-rides';
 import { LocalLandmark, searchLocalLandmarks } from '@/lib/landmarks';
 import { RecentTrip, SavedPlace, SavedPlaceSlot } from '@/lib/storage';
 import {
@@ -17,6 +17,7 @@ import {
   Clock,
   X,
   BarChart3,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 export interface PhotonFeature {
@@ -37,6 +38,10 @@ interface TripSearchProps {
   destinationLabel: string | null;
   passengerType: PassengerType;
   onChangePassengerType: (type: PassengerType) => void;
+  maxWalkMeters?: number;
+  onChangeMaxWalkMeters?: (m: number) => void;
+  sortBy?: TripSortMode;
+  onChangeSortBy?: (mode: TripSortMode) => void;
   onSetOrigin: (coord: LngLat, label: string | null) => void;
   onSetDestination: (coord: LngLat, label: string | null) => void;
   onSwap: () => void;
@@ -84,6 +89,10 @@ export function TripSearch({
   destinationLabel,
   passengerType,
   onChangePassengerType,
+  maxWalkMeters = 300,
+  onChangeMaxWalkMeters,
+  sortBy = 'transfers',
+  onChangeSortBy,
   onSetOrigin,
   onSetDestination,
   onSwap,
@@ -109,6 +118,7 @@ export function TripSearch({
   const [geocodeMessage, setGeocodeMessage] = useState<string | null>(null);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -386,6 +396,84 @@ export function TripSearch({
           ))}
         </div>
       </div>
+
+      {/* Compact Walk Comfort & Sort Preferences */}
+      {(onChangeMaxWalkMeters || onChangeSortBy) && (
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={() => setShowOptions((v) => !v)}
+            aria-expanded={showOptions}
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-transit-secondary hover:text-transit-text px-0.5"
+          >
+            <SlidersHorizontal className="w-3 h-3" />
+            <span>
+              Walk &amp; sort: {maxWalkMeters} m ·{' '}
+              {sortBy === 'fare'
+                ? 'Lowest fare'
+                : sortBy === 'walk'
+                ? 'Least walking'
+                : 'Fewest transfers'}
+            </span>
+          </button>
+
+          {showOptions && (
+            <div className="p-2.5 rounded-[12px] bg-black/[0.04] border border-black/[0.06] space-y-2.5 text-xs">
+              {onChangeMaxWalkMeters && (
+                <div className="space-y-1">
+                  <span className="text-[11px] text-transit-secondary block">
+                    Max walk comfort
+                  </span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[150, 300, 500].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => onChangeMaxWalkMeters(m)}
+                        className={`py-1.5 rounded-[8px] text-[11px] font-semibold transition ${
+                          maxWalkMeters === m
+                            ? 'bg-accent text-white'
+                            : 'bg-white text-transit-text border border-black/[0.08]'
+                        }`}
+                      >
+                        {m} m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {onChangeSortBy && (
+                <div className="space-y-1">
+                  <span className="text-[11px] text-transit-secondary block">
+                    Priority
+                  </span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([
+                      { id: 'transfers', label: 'Transfers' },
+                      { id: 'fare', label: 'Cheapest' },
+                      { id: 'walk', label: 'Less walk' },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onChangeSortBy(opt.id)}
+                        className={`py-1.5 rounded-[8px] text-[11px] font-semibold transition ${
+                          sortBy === opt.id
+                            ? 'bg-accent text-white'
+                            : 'bg-white text-transit-text border border-black/[0.08]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Geocoder / Location feedback */}
       {geocodeMessage && (

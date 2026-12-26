@@ -99,11 +99,14 @@ export interface FindTripsResult {
   transferNodesCount: number;
 }
 
+export type TripSortMode = 'transfers' | 'fare' | 'walk';
+
 export interface FindTripsOptions {
   originDestWalkM?: number;
   transferWalkM?: number;
   passengerType?: PassengerType;
   faresTable?: RouteFaresTable;
+  sortBy?: TripSortMode;
 }
 
 // Module-level cache for precomputed transfer graphs (keyed by route set + threshold)
@@ -308,6 +311,7 @@ export function findTrips(
   const transferWalkM = options.transferWalkM ?? TRANSFER_WALK_M;
   const passengerType = options.passengerType ?? 'regular';
   const faresTable = options.faresTable ?? ROUTE_FARES;
+  const sortBy = options.sortBy ?? 'transfers';
 
   if (!isPointInIliganBounds(origin) || !isPointInIliganBounds(destination)) {
     return { status: 'outside_bounds', trips: [], transferNodesCount: 0 };
@@ -566,16 +570,32 @@ export function findTrips(
     allCandidates.push(c);
   }
 
-  // Rank: fewest transfers first, then ride distance, then total walking
+  // Rank according to selected sort mode
   allCandidates.sort((a, b) => {
+    const fareA = a.totalFare ?? Infinity;
+    const fareB = b.totalFare ?? Infinity;
+
+    if (sortBy === 'fare') {
+      if (fareA !== fareB) return fareA - fareB;
+      if (a.transfers !== b.transfers) return a.transfers - b.transfers;
+      return a.totalWalkMeters - b.totalWalkMeters;
+    }
+
+    if (sortBy === 'walk') {
+      if (a.totalWalkMeters !== b.totalWalkMeters) {
+        return a.totalWalkMeters - b.totalWalkMeters;
+      }
+      if (a.transfers !== b.transfers) return a.transfers - b.transfers;
+      return a.totalRideKm - b.totalRideKm;
+    }
+
+    // Default ('transfers'): fewest transfers, then ride distance, then total walk
     if (a.transfers !== b.transfers) return a.transfers - b.transfers;
     const rideDiff = a.totalRideKm - b.totalRideKm;
     if (Math.abs(rideDiff) > 0.05) return rideDiff;
     if (a.totalWalkMeters !== b.totalWalkMeters) {
       return a.totalWalkMeters - b.totalWalkMeters;
     }
-    const fareA = a.totalFare ?? Infinity;
-    const fareB = b.totalFare ?? Infinity;
     return fareA - fareB;
   });
 

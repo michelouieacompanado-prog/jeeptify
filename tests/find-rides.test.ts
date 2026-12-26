@@ -239,4 +239,35 @@ describe('Phase 6B: Transfer Search & Flat Fares', () => {
     expect(resAfter.status).toBe('ok');
     expect(resAfter.trips[0].legs.map((l) => l.routeCode)).toEqual(['7A', '7B']);
   });
+
+  it('supports sorting by lowest fare or least walking', () => {
+    const expensiveNear = makeRoute('EXP', [
+      [124.240, 8.220],
+      [124.260, 8.220],
+    ]);
+    const cheapSlightlyFurther = makeRoute('CHP', [
+      [124.240, 8.2212], // ~133 m north
+      [124.260, 8.2212],
+    ]);
+    const fares: RouteFaresTable = {
+      EXP: { regular: 35, student: 30, senior: 30, pwd: 30 },
+      CHP: { regular: 15, student: 13, senior: 13, pwd: 13 },
+    };
+
+    const byFare = findTrips(
+      [124.242, 8.2201],
+      [124.258, 8.2201],
+      [expensiveNear, cheapSlightlyFurther],
+      { faresTable: fares, sortBy: 'fare' }
+    );
+    expect(byFare.trips[0].legs[0].routeCode).toBe('CHP');
+
+    const byWalk = findTrips(
+      [124.242, 8.2201],
+      [124.258, 8.2201],
+      [expensiveNear, cheapSlightlyFurther],
+      { faresTable: fares, sortBy: 'walk' }
+    );
+    expect(byWalk.trips[0].legs[0].routeCode).toBe('EXP');
+  });
 });
