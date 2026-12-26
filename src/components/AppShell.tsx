@@ -488,6 +488,8 @@ export function AppShell({
         destinationPin={activeTab === 'trip' ? destinationPin : null}
         isPanelCollapsed={isPanelCollapsed}
         hideTopChipsOnMobile={snap === 'full'}
+        mobileSheetSnap={snap}
+        onMapCardOpen={() => setSnap('peek')}
         hasSavedHome={Boolean(savedHome)}
         onTakeMeHome={handleTakeMeHome}
         onRouteToLandmark={handleRouteToLandmark}

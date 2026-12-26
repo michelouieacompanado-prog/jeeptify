@@ -59,6 +59,8 @@ interface MapContainerProps {
   destinationPin?: LngLat | null;
   isPanelCollapsed?: boolean;
   hideTopChipsOnMobile?: boolean;
+  mobileSheetSnap?: 'peek' | 'half' | 'full';
+  onMapCardOpen?: () => void;
   hasSavedHome?: boolean;
   onTakeMeHome?: () => void;
   onRouteToLandmark?: (landmark: LocalLandmark) => void;
@@ -80,6 +82,8 @@ export function MapContainer({
   destinationPin,
   isPanelCollapsed = false,
   hideTopChipsOnMobile = false,
+  mobileSheetSnap = 'half',
+  onMapCardOpen,
   hasSavedHome = false,
   onTakeMeHome,
   onRouteToLandmark,
@@ -121,6 +125,7 @@ export function MapContainer({
   const showAllRoutesRef = useRef(showAllRoutes);
   const awaitingPinRef = useRef(awaitingPin);
   const onMapPinDropRef = useRef(onMapPinDrop);
+  const onMapCardOpenRef = useRef(onMapCardOpen);
 
   useEffect(() => { routesRef.current = routes; }, [routes]);
   useEffect(() => { selectedRouteRef.current = selectedRoute; }, [selectedRoute]);
@@ -128,6 +133,7 @@ export function MapContainer({
   useEffect(() => { showAllRoutesRef.current = showAllRoutes; }, [showAllRoutes]);
   useEffect(() => { awaitingPinRef.current = awaitingPin; }, [awaitingPin]);
   useEffect(() => { onMapPinDropRef.current = onMapPinDrop; }, [onMapPinDrop]);
+  useEffect(() => { onMapCardOpenRef.current = onMapCardOpen; }, [onMapCardOpen]);
 
   const renderRouteLayers = useCallback(
     (
@@ -545,6 +551,7 @@ export function MapContainer({
       const nearby = findNearbyRoutes(clicked, routesRef.current, NEARBY_RADIUS_M);
       setInspectCoord(clicked);
       setInspectMatches(nearby);
+      onMapCardOpenRef.current?.();
     });
 
     mapRef.current = map;
@@ -705,6 +712,7 @@ export function MapContainer({
         setInspectCoord(null);
         setActiveTransferSpot(null);
         setSelectedLandmark(lm);
+        onMapCardOpenRef.current?.();
       });
 
       landmarkMarkersRef.current.push(
@@ -796,6 +804,7 @@ export function MapContainer({
           coord: cluster.coord,
           connections: connList,
         });
+        onMapCardOpenRef.current?.();
       });
 
       transferMarkersRef.current.push(
@@ -805,6 +814,20 @@ export function MapContainer({
       );
     }
   }, [selectedRoute, routes, showTransferSpots, tripResult]);
+
+  // Dismiss temporary map popups on mobile when user expands the bottom sheet
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.innerWidth < 768 &&
+      mobileSheetSnap !== 'peek'
+    ) {
+      setInspectMatches(null);
+      setInspectCoord(null);
+      setSelectedLandmark(null);
+      setActiveTransferSpot(null);
+    }
+  }, [mobileSheetSnap]);
 
   // "What passes here?" marker pin
   useEffect(() => {
@@ -1295,7 +1318,7 @@ export function MapContainer({
         );
         return (
           <div
-            className={`popover-enter glass-panel fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+            className={`popover-enter glass-panel fixed bottom-[134px] md:bottom-6 left-4 right-4 md:right-auto z-30 md:z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
               isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
             }`}
           >
@@ -1377,7 +1400,7 @@ export function MapContainer({
       {/* "Where Can I Transfer?" Popover Card */}
       {activeTransferSpot && selectedRoute && !awaitingPin && (
         <div
-          className={`popover-enter glass-panel fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+          className={`popover-enter glass-panel fixed bottom-[134px] md:bottom-6 left-4 right-4 md:right-auto z-30 md:z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
             isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
           }`}
         >
@@ -1434,7 +1457,7 @@ export function MapContainer({
       {/* Tap-on-Map "What Passes Here?" Transfer Explorer Card */}
       {inspectMatches !== null && inspectCoord && !awaitingPin && (
         <div
-          className={`popover-enter glass-panel fixed bottom-28 md:bottom-6 left-4 right-4 md:right-auto z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
+          className={`popover-enter glass-panel fixed bottom-[134px] md:bottom-6 left-4 right-4 md:right-auto z-30 md:z-20 md:w-[340px] rounded-[16px] border p-3.5 text-xs space-y-2.5 transition-all duration-200 ${
             isPanelCollapsed ? 'md:left-4' : 'md:left-[408px]'
           }`}
         >
