@@ -4,6 +4,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { TripResult } from '@/lib/find-rides';
 import { estimateTripEta } from '@/lib/eta';
 import { downloadTripCardPng } from '@/lib/trip-card-png';
+import {
+  buildSpokenDirections,
+  formatVoiceLabel,
+  pickBestVoice,
+  rankVoices,
+  speakableRouteCode,
+  speakSegments,
+  SpeechController,
+  SpokenSegment,
+} from '@/lib/voice';
 import { haversineDistanceMeters } from '@/lib/geo';
 import { getStrings, Language } from '@/lib/i18n';
 import { LngLat } from '@/lib/types';
@@ -39,6 +49,7 @@ interface TripDetailProps {
 }
 
 const DROP_OFF_ALERT_METERS = 250;
+const VOICE_STORAGE_KEY = 'jeeptify:voice:v1';
 
 function formatCoord(pt: LngLat): string {
   return `${pt[1].toFixed(4)}, ${pt[0].toFixed(4)}`;
@@ -66,6 +77,38 @@ export function TripDetail({
   const [copied, setCopied] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [availableVoices, setAvailableVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [preferredVoiceName, setPreferredVoiceName] = useState<string | null>(null);
+  const [speechRate, setSpeechRate] = useState<number>(0.98);
+  const [spokenSegments, setSpokenSegments] = useState<SpokenSegment[]>([]);
+  const [activeSegmentIdx, setActiveSegmentIdx] = useState<number | null>(null);
+  const speechCtrlRef = useRef<SpeechController | null>(null);
+
+  // Load device TTS voices (handles async voiceschanged on Chrome/Android/Edge)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const saved = window.localStorage.getItem(VOICE_STORAGE_KEY);
+      if (saved) setPreferredVoiceName(saved);
+    } catch {
+      // Ignore storage errors
+    }
+
+    const loadVoices = () => {
+      const list = window.speechSynthesis.getVoices();
+      if (list.length > 0) setAvailableVoices(list);
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', loadVoices);
+    };
+  }, []);
+
+  const rankedVoices = rankVoices(availableVoices, lang);
+  const activeVoice = pickBestVoice(availableVoices, lang, preferredVoiceName);
+  const activeVoiceRef = useRef<SpeechSynthesisVoice | null>(activeVoice);
+  activeVoiceRef.current = activeVoice;
 
   const handleCopyItinerary = async () => {
     const header = `${originLabel ?? 'Origin'} -> ${
@@ -97,55 +140,83 @@ export function TripDetail({
   // Stop speech synthesis on unmount
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
+      speechCtrlRef.current?.stop();
+      speechCtrlRef.current = null;
     };
   }, []);
+
+  const startSpeaking = (
+    voiceOverride?: SpeechSynthesisVoice | null,
+    rateOverride?: number,
+    fromIdx = 0
+  ) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    speechCtrlRef.current?.stop();
+
+    const segments = buildSpokenDirections(
+      trip,
+      originLabel,
+      destinationLabel,
+      lang,
+      eta.label
+    );
+    const slice = segments.slice(fromIdx);
+    const voiceToUse =
+      voiceOverride !== undefined ? voiceOverride : activeVoice;
+    const rateToUse = rateOverride ?? speechRate;
+
+    setSpokenSegments(segments);
+    setIsSpeaking(true);
+    setActiveSegmentIdx(fromIdx);
+
+    speechCtrlRef.current = speakSegments(slice, {
+      lang,
+      voice: voiceToUse,
+      rate: rateToUse,
+      onSegmentChange: (offset) => setActiveSegmentIdx(fromIdx + offset),
+      onDone: () => {
+        setIsSpeaking(false);
+        setActiveSegmentIdx(null);
+      },
+      onError: () => {
+        setIsSpeaking(false);
+        setActiveSegmentIdx(null);
+      },
+    });
+  };
 
   const handleToggleSpeech = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
+      speechCtrlRef.current?.stop();
+      speechCtrlRef.current = null;
       setIsSpeaking(false);
+      setActiveSegmentIdx(null);
       return;
     }
+    startSpeaking();
+  };
 
-    const spokenSteps: string[] = [];
-    trip.legs.forEach((leg, idx) => {
-      const isFirst = idx === 0;
-      const isLast = idx === trip.legs.length - 1;
-      const nearBoard =
-        isFirst && originLabel ? originLabel : 'the boarding point';
-      const nearAlight =
-        isLast && destinationLabel ? destinationLabel : 'the drop-off point';
+  const handleChangeVoice = (voiceName: string) => {
+    const nextName = voiceName || null;
+    setPreferredVoiceName(nextName);
+    try {
+      if (nextName) window.localStorage.setItem(VOICE_STORAGE_KEY, nextName);
+      else window.localStorage.removeItem(VOICE_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    if (isSpeaking) {
+      const nextVoice = pickBestVoice(availableVoices, lang, nextName);
+      startSpeaking(nextVoice, speechRate, activeSegmentIdx ?? 0);
+    }
+  };
 
-      spokenSteps.push(
-        isFirst
-          ? s.walkToRoad(leg.walkBeforeMeters, nearBoard)
-          : s.walkTransfer(leg.walkBeforeMeters, leg.routeCode)
-      );
-      spokenSteps.push(
-        `${s.boardJeep(leg.routeCode, leg.routeName)}. ${s.rideAbout(
-          leg.rideKm.toFixed(1)
-        )}. ${s.getOffNear(nearAlight)}.`
-      );
-    });
-    spokenSteps.push(
-      s.walkToDest(
-        trip.walkAfterLastMeters,
-        destinationLabel ?? 'your destination'
-      )
-    );
-
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(spokenSteps.join(' '));
-    utterance.lang = lang === 'ceb' ? 'fil-PH' : 'en-US';
-    utterance.rate = 0.96;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+  const handleChangeRate = (nextRate: number) => {
+    setSpeechRate(nextRate);
+    if (isSpeaking) {
+      startSpeaking(activeVoice, nextRate, activeSegmentIdx ?? 0);
+    }
   };
 
   // Live Ride Mode state
@@ -199,6 +270,18 @@ export function TripDetail({
           if (typeof navigator.vibrate === 'function') {
             navigator.vibrate([200, 100, 200]);
           }
+          // Gentle natural voice heads-up when approaching drop-off
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            const codeSpoken = speakableRouteCode(leg.routeCode);
+            const alertText =
+              lang === 'ceb'
+                ? `Hapit na ka manaog sa jeep nga ${codeSpoken}. Andama ang pag-ingon ug lugar lang.`
+                : `Heads up! You are approaching your drop-off for jeepney ${codeSpoken}. Get ready to say lugar lang.`;
+            speakSegments(
+              [{ legIndex: activeLegIdx, kind: 'ride', text: alertText }],
+              { lang, voice: activeVoiceRef.current, rate: 0.98 }
+            );
+          }
         }
       },
       (err) => {
@@ -218,7 +301,7 @@ export function TripDetail({
         watchIdRef.current = null;
       }
     };
-  }, [rideActive, activeLegIdx, trip.legs]);
+  }, [rideActive, activeLegIdx, trip.legs, lang]);
 
   const handleToggleRideMode = () => {
     if (rideActive) {
@@ -457,6 +540,75 @@ export function TripDetail({
         )}
       </div>
 
+      {/* Active Voice Readout Mini-Player (appears only while speaking) */}
+      {isSpeaking && (
+        <div className="popover-enter glass-card rounded-[13px] border border-accent/30 p-3 space-y-2.5 text-xs">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0">
+              <span
+                aria-hidden
+                className="w-2 h-2 rounded-full bg-accent animate-pulse mt-1.5 shrink-0"
+              />
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold text-accent block">
+                  Speaking directions
+                  {activeVoice ? ` · ${formatVoiceLabel(activeVoice)}` : ''}
+                </span>
+                {activeSegmentIdx !== null && spokenSegments[activeSegmentIdx] && (
+                  <p className="text-transit-text text-[12px] leading-snug mt-0.5">
+                    {spokenSegments[activeSegmentIdx].text}
+                  </p>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleSpeech}
+              className="text-[11px] font-semibold text-rose-600 hover:underline shrink-0"
+            >
+              Stop
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 pt-1 border-t border-black/[0.06]">
+            {rankedVoices.length > 1 && (
+              <select
+                aria-label="Choose voice"
+                value={activeVoice?.name ?? ''}
+                onChange={(e) => handleChangeVoice(e.target.value)}
+                className="flex-1 min-w-0 h-7 px-2 rounded-[7px] border border-black/[0.1] bg-white text-[11px] text-transit-text"
+              >
+                {rankedVoices.slice(0, 8).map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {formatVoiceLabel(v)}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className="inline-flex items-center rounded-[7px] bg-black/[0.05] p-0.5 shrink-0">
+              {([
+                { rate: 0.9, label: '0.9×' },
+                { rate: 0.98, label: '1×' },
+                { rate: 1.1, label: '1.1×' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => handleChangeRate(opt.rate)}
+                  className={`px-2 py-0.5 rounded-[5px] text-[10px] font-semibold transition ${
+                    speechRate === opt.rate
+                      ? 'segment-active bg-white text-transit-text shadow-subtle'
+                      : 'text-transit-secondary hover:text-transit-text'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Step-by-step directions + Copy Itinerary + Save PNG */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -517,7 +669,16 @@ export function TripDetail({
                   </span>
                 </li>
 
-                <li className="glass-card flex items-start gap-2.5 p-3 rounded-[12px] border">
+                <li
+                  className={`glass-card flex items-start gap-2.5 p-3 rounded-[12px] border transition-all ${
+                    isSpeaking &&
+                    activeSegmentIdx !== null &&
+                    spokenSegments[activeSegmentIdx]?.legIndex === idx &&
+                    spokenSegments[activeSegmentIdx]?.kind === 'ride'
+                      ? 'border-accent ring-2 ring-accent/25'
+                      : ''
+                  }`}
+                >
                   <Bus
                     className="w-4 h-4 shrink-0 mt-0.5"
                     style={{ color: leg.routeColor }}
