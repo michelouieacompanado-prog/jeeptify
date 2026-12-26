@@ -255,7 +255,7 @@ export function TripSearch({
   return (
     <div className="px-1 pt-1 pb-2 space-y-3">
       {/* Unified Apple Maps Directions Card */}
-      <div className="rounded-[14px] bg-white/78 backdrop-blur-md border border-black/[0.08] ring-1 ring-inset ring-white/70 shadow-[0_2px_8px_rgba(0,0,0,0.04)] overflow-visible">
+      <div className="glass-card rounded-[14px] border overflow-visible">
         {/* Origin row */}
         <div
           className={`flex items-center gap-2 px-3 py-1.5 transition-colors rounded-t-card ${
@@ -371,7 +371,7 @@ export function TripSearch({
       {/* Passenger Type Segmented Control */}
       <div className="space-y-1.5">
         <span className="text-[11px] font-medium text-transit-secondary px-0.5 block">
-          Passenger type (20% discount for Student / Senior / PWD)
+          Passenger type · discounted fares for Student, Senior &amp; PWD
         </span>
         <div
           className="grid grid-cols-4 p-1 rounded-[10px] bg-black/[0.06]"
@@ -387,7 +387,7 @@ export function TripSearch({
               onClick={() => onChangePassengerType(opt.value)}
               className={`py-1.5 px-1 rounded-[8px] text-xs font-semibold transition-all duration-150 ${
                 passengerType === opt.value
-                  ? 'bg-white text-transit-text shadow-subtle'
+                  ? 'segment-active bg-white text-transit-text shadow-subtle'
                   : 'text-transit-secondary hover:text-transit-text'
               }`}
             >
@@ -621,7 +621,7 @@ export function TripSearch({
               )}
             </div>
           </div>
-          <div className="rounded-[12px] bg-white/75 border border-black/[0.08] divide-y divide-black/[0.06] overflow-hidden">
+          <div className="glass-card rounded-[12px] border divide-y divide-black/[0.06] overflow-hidden">
             {recentTrips.map((trip) => (
               <button
                 key={trip.id}
@@ -656,7 +656,7 @@ function SuggestionDropdown({
   onSelect: (f: PhotonFeature) => void;
 }) {
   return (
-    <div className="absolute top-full left-0 right-0 mt-2 bg-white/95 backdrop-blur-xl rounded-card shadow-float border border-black/[0.08] z-50 overflow-hidden max-h-56 overflow-y-auto">
+    <div className="popover-enter glass-panel absolute top-full left-0 right-0 mt-2 rounded-[14px] border z-50 overflow-hidden max-h-56 overflow-y-auto apple-scrollbar">
       {localMatches.map((lm) => (
         <button
           key={lm.name}
@@ -678,8 +678,15 @@ function SuggestionDropdown({
         </button>
       ))}
       {loading && (
-        <div className="px-3 py-2.5 text-xs text-transit-secondary">
-          Searching Iligan City...
+        <div className="px-3 py-2.5 space-y-2.5" aria-label="Searching places">
+          <div className="space-y-1.5">
+            <div className="h-3 w-2/3 rounded-full shimmer-bar" />
+            <div className="h-2.5 w-1/2 rounded-full shimmer-bar" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-3 w-3/4 rounded-full shimmer-bar" />
+            <div className="h-2.5 w-2/5 rounded-full shimmer-bar" />
+          </div>
         </div>
       )}
       {suggestions.map((f, i) => (

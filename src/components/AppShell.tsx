@@ -537,87 +537,97 @@ export function AppShell({
         <div className="py-2">
           {activeTab === 'routes' ? (
             selectedRoute ? (
-              <RouteDetail
-                route={selectedRoute}
-                allRoutes={initialRoutes}
-                compareRoute={compareRoute}
-                onSelectCompareRoute={setCompareRoute}
-                isFavorite={favoriteCodes.includes(selectedRoute.code.toUpperCase())}
-                onToggleFavorite={() => handleToggleFavorite(selectedRoute.code)}
-                onReportIssue={() => {
-                  setReportRouteCode(selectedRoute.code);
-                  setIsReportOpen(true);
-                }}
-                onOpenQr={handleOpenQr}
-                onBack={() => handleSelectRoute(null)}
-              />
+              <div key={`route-${selectedRoute.code}`} className="panel-enter">
+                <RouteDetail
+                  route={selectedRoute}
+                  allRoutes={initialRoutes}
+                  compareRoute={compareRoute}
+                  onSelectCompareRoute={setCompareRoute}
+                  isFavorite={favoriteCodes.includes(selectedRoute.code.toUpperCase())}
+                  onToggleFavorite={() => handleToggleFavorite(selectedRoute.code)}
+                  onReportIssue={() => {
+                    setReportRouteCode(selectedRoute.code);
+                    setIsReportOpen(true);
+                  }}
+                  onOpenQr={handleOpenQr}
+                  onBack={() => handleSelectRoute(null)}
+                />
+              </div>
             ) : (
-              <RouteList
-                routes={initialRoutes}
-                directory={initialDirectory}
-                selectedRoute={selectedRoute}
-                favoriteCodes={favoriteCodes}
-                onToggleFavorite={handleToggleFavorite}
-                onSelectRoute={handleSelectRoute}
-                onHoverRoute={setHoveredRoute}
-                onOpenAbout={() => setIsAboutOpen(true)}
-                onOpenFareTable={() => setIsFareTableOpen(true)}
-                fareTableLabel={strings.fareTable}
-                aboutLabel={strings.aboutData}
-                nearMeLabel={strings.nearMe}
-              />
+              <div key="route-list" className="panel-enter">
+                <RouteList
+                  routes={initialRoutes}
+                  directory={initialDirectory}
+                  selectedRoute={selectedRoute}
+                  favoriteCodes={favoriteCodes}
+                  onToggleFavorite={handleToggleFavorite}
+                  onSelectRoute={handleSelectRoute}
+                  onHoverRoute={setHoveredRoute}
+                  onOpenAbout={() => setIsAboutOpen(true)}
+                  onOpenFareTable={() => setIsFareTableOpen(true)}
+                  fareTableLabel={strings.fareTable}
+                  aboutLabel={strings.aboutData}
+                  nearMeLabel={strings.nearMe}
+                />
+              </div>
             )
           ) : tripSearched ? (
             viewingTripDetail && activeTripResult ? (
-              <TripDetail
-                trip={activeTripResult}
-                originLabel={originLabel}
-                destinationLabel={destinationLabel}
-                lang={lang}
-                onOpenQr={handleOpenQr}
-                onReturnTrip={handleReturnTrip}
-                onBack={() => setViewingTripDetail(false)}
-              />
+              <div key={`trip-detail-${selectedTripIndex}`} className="panel-enter">
+                <TripDetail
+                  trip={activeTripResult}
+                  originLabel={originLabel}
+                  destinationLabel={destinationLabel}
+                  lang={lang}
+                  onOpenQr={handleOpenQr}
+                  onReturnTrip={handleReturnTrip}
+                  onBack={() => setViewingTripDetail(false)}
+                />
+              </div>
             ) : (
-              <SearchResults
-                status={tripStatus}
-                trips={tripResults}
-                isSearching={isSearching}
-                isRaining={Boolean(weatherInfo?.isRaining)}
-                weatherLabel={weatherInfo?.label ?? null}
-                selectedIndex={selectedTripIndex}
-                onSelect={handleSelectTripResult}
-                onClear={handleClearTrip}
-              />
+              <div key="trip-results" className="panel-enter">
+                <SearchResults
+                  status={tripStatus}
+                  trips={tripResults}
+                  isSearching={isSearching}
+                  isRaining={Boolean(weatherInfo?.isRaining)}
+                  weatherLabel={weatherInfo?.label ?? null}
+                  selectedIndex={selectedTripIndex}
+                  onSelect={handleSelectTripResult}
+                  onClear={handleClearTrip}
+                />
+              </div>
             )
           ) : (
-            <TripSearch
-              originPin={originPin}
-              destinationPin={destinationPin}
-              originLabel={originLabel}
-              destinationLabel={destinationLabel}
-              passengerType={passengerType}
-              onChangePassengerType={setPassengerType}
-              maxWalkMeters={maxWalkMeters}
-              onChangeMaxWalkMeters={setMaxWalkMeters}
-              sortBy={sortBy}
-              onChangeSortBy={setSortBy}
-              onSetOrigin={handleSetOrigin}
-              onSetDestination={handleSetDestination}
-              onSwap={handleSwapOriginDest}
-              onSearch={handleSearch}
-              onRequestOriginPin={() => setAwaitingPin('origin')}
-              onRequestDestinationPin={() => setAwaitingPin('destination')}
-              onClear={handleClearTrip}
-              awaitingPin={awaitingPin}
-              savedPlaces={savedPlaces}
-              recentTrips={recentTrips}
-              onSavePlace={handleSavePlace}
-              onRemoveSavedPlace={handleRemoveSavedPlace}
-              onSelectRecentTrip={handleSelectRecentTrip}
-              onClearRecentTrips={handleClearRecentTrips}
-              onOpenCommuteStats={() => setIsStatsOpen(true)}
-            />
+            <div key="trip-search" className="panel-enter">
+              <TripSearch
+                originPin={originPin}
+                destinationPin={destinationPin}
+                originLabel={originLabel}
+                destinationLabel={destinationLabel}
+                passengerType={passengerType}
+                onChangePassengerType={setPassengerType}
+                maxWalkMeters={maxWalkMeters}
+                onChangeMaxWalkMeters={setMaxWalkMeters}
+                sortBy={sortBy}
+                onChangeSortBy={setSortBy}
+                onSetOrigin={handleSetOrigin}
+                onSetDestination={handleSetDestination}
+                onSwap={handleSwapOriginDest}
+                onSearch={handleSearch}
+                onRequestOriginPin={() => setAwaitingPin('origin')}
+                onRequestDestinationPin={() => setAwaitingPin('destination')}
+                onClear={handleClearTrip}
+                awaitingPin={awaitingPin}
+                savedPlaces={savedPlaces}
+                recentTrips={recentTrips}
+                onSavePlace={handleSavePlace}
+                onRemoveSavedPlace={handleRemoveSavedPlace}
+                onSelectRecentTrip={handleSelectRecentTrip}
+                onClearRecentTrips={handleClearRecentTrips}
+                onOpenCommuteStats={() => setIsStatsOpen(true)}
+              />
+            </div>
           )}
         </div>
       </DraggableSheet>
@@ -689,7 +699,7 @@ function TabButton({
       onClick={onClick}
       className={`min-h-[36px] py-1.5 text-xs font-semibold rounded-[8px] transition-all duration-150 ${
         active
-          ? 'bg-white text-transit-text shadow-subtle'
+          ? 'segment-active bg-white text-transit-text shadow-subtle'
           : 'text-transit-secondary hover:text-transit-text'
       }`}
     >

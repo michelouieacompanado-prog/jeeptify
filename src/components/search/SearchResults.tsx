@@ -39,11 +39,26 @@ export function SearchResults({
 }: SearchResultsProps) {
   if (isSearching) {
     return (
-      <div className="px-4 py-8 text-center space-y-2">
-        <Loader2 className="w-5 h-5 animate-spin text-accent mx-auto" />
-        <p className="text-sm font-medium text-transit-text">
-          Finding jeepney routes...
-        </p>
+      <div className="px-1 py-2 space-y-2.5" aria-label="Finding jeepney routes">
+        <div className="flex items-center gap-2 px-1 text-xs text-transit-secondary">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-accent" />
+          <span>Finding jeepney routes...</span>
+        </div>
+        {[0, 1].map((idx) => (
+          <div
+            key={idx}
+            className="glass-card rounded-[14px] border p-3.5 space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="h-6 w-10 rounded-badge shimmer-bar" />
+                <div className="h-6 w-10 rounded-badge shimmer-bar" />
+              </div>
+              <div className="h-5 w-14 rounded-full shimmer-bar" />
+            </div>
+            <div className="h-3 w-3/4 rounded-full shimmer-bar" />
+          </div>
+        ))}
       </div>
     );
   }
